@@ -1,0 +1,319 @@
+# Product Requirements Document: Practice Settings Dashboard
+
+**Version:** 2.0
+**Last Updated:** November 26, 2025
+**Status:** Active Development
+
+---
+
+## 1. Overview
+
+### Purpose
+A dual-role healthcare settings management system that allows:
+- **Operations team** to configure and approve practice settings
+- **Practice Managers** to manage practice-wide settings and user accounts
+
+### Target Users
+- **Operations Members**: Configure practices, control access, manage settings
+- **Operations Approvers**: Review and approve practice configurations
+- **Practice Managers**: Manage settings, users, and overrides within their practice
+
+---
+
+## 2. Core Features
+
+### 2.1 Dual-Role System
+
+**Operations (Ops) Role:**
+- Configure practice settings before PM access
+- Control what PMs can see/edit (lock/hide settings)
+- Submit practices for approval
+- Monitor practice usage metrics
+- Modify active practices (with approval workflow)
+
+**Operations Approver Role:**
+- Review initial practice setups
+- Review changes to active practices
+- Approve/reject configurations
+- Grant PM access to practices
+
+**Practice Manager (PM) Role:**
+- Configure practice-wide default settings
+- Manage users (doctors, staff)
+- Create user-specific overrides
+- Control user permissions
+
+### 2.2 Single Source of Truth
+
+- Both Ops and PM views share the same settings data (SettingsContext)
+- Changes in one view instantly appear in the other
+- No data duplication or sync issues
+- Real-time updates across roles
+
+### 2.3 Settings System
+
+**45+ Settings across 6 modules:**
+1. **Note Settings**: Patient pronouns, note views, dictation
+2. **Controls**: Timezone, authentication, email settings
+3. **E/M Settings**: Service types, preventive medicine
+4. **EHR Settings - AMD**: Appointments, sync, auto-creation
+5. **EHR Settings - Athena**: Athena EHR integration
+6. **Teleconsult Settings**: Google Calendar, Zoom integration
+
+**Setting Types:**
+- Toggle (On/Off)
+- Dropdown (single selection)
+- Multiselect (multiple selections)
+- Order list (drag-and-drop)
+- Custom integrations (Google, Zoom)
+
+### 2.4 Access Control System
+
+**Three Access Levels (Ops-controlled):**
+
+**Unlocked (View & Edit):**
+- PM can see and modify
+- Default access level
+- For practice-customizable settings
+
+**Locked (View Only):**
+- PM can see but not modify
+- For organization-wide standards
+- Setting appears disabled in PM view
+
+**Hidden (Locked-Hidden):**
+- Completely invisible to PM
+- For sensitive/technical configurations
+- Managed entirely by Operations
+
+### 2.5 User Override System
+
+**How Overrides Work:**
+- User-specific values that override practice defaults
+- PM creates overrides for individual users
+- Overrides are independent of default changes
+- Changing default does NOT affect users with overrides
+
+**Example:**
+```
+Default Timezone: Eastern
+Dr. Smith Override: Pacific
+
+If default changes to Central:
+- Dr. Smith: Pacific (unchanged)
+- Other users: Central (new default)
+```
+
+### 2.6 Practice Workflow States
+
+**Initial Setup:**
+```
+IN_SETUP → PENDING_APPROVAL → ACTIVE
+```
+
+**Modification Flow:**
+```
+ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
+```
+
+**States:**
+- **IN_SETUP**: Ops member configuring
+- **PENDING_APPROVAL**: Awaiting initial approval
+- **ACTIVE**: Live, PM has access
+- **LOCKED_FOR_CHANGES**: Ops modifying active practice
+- **PENDING_RE_APPROVAL**: Modified practice awaiting approval
+
+### 2.7 Usage Metrics (Ops View)
+
+**Metrics per Practice:**
+- Total Users
+- Daily Active Users (DAU)
+- Notes Created Today
+- Notes Created This Month
+
+**Purpose:**
+- Monitor practice engagement
+- Track adoption
+- Identify issues
+- Support decisions
+
+### 2.8 User Management
+
+**User Types:**
+- **Doctors**: Primary users, can have overrides
+- **Secondary Accounts**: Support staff with configurable permissions
+
+**Permissions (configurable per user):**
+- View/Edit Appointments
+- View/Edit Patient Records
+- View/Edit Reports
+- Manage Billing
+- Edit Settings (limited)
+
+---
+
+## 3. Business Rules
+
+### 3.1 Access Control
+- Locked settings cannot be modified by PM
+- Hidden settings are invisible to PM
+- Ops can change access levels anytime
+- PM sees only unlocked + locked-visible settings
+
+### 3.2 Override Behavior
+- Overrides take precedence over defaults
+- Default changes don't affect overridden users
+- Deleting override reverts user to default
+- Each user can have one override per setting
+
+### 3.3 Approval Workflow
+- Initial setups require approval before PM access
+- Changes to active practices require re-approval
+- Locking practice blocks PM access immediately
+- Approval restores PM access
+- Rejection returns practice to IN_SETUP
+
+### 3.4 Service Settings
+- Apply to entire service categories (e.g., all E/M services)
+- Individual services can have overrides
+- Service default changes don't affect overridden services
+
+---
+
+## 4. Technical Requirements
+
+### 4.1 Technology Stack
+- React 18.2.0
+- React Context API (state management)
+- Tailwind CSS (styling)
+- Lucide React (icons)
+- Create React App (build tool)
+
+### 4.2 Architecture
+- Single Source of Truth (SettingsContext)
+- Shared context between Ops and PM views
+- Real-time synchronization
+- No data duplication
+
+### 4.3 Data Structures
+
+**Practice Object:**
+```javascript
+{
+  id, name, type, opsState,
+  pmName, pmEmail,
+  settingsCount, lockedSettings, unlockedSettings, hiddenSettings,
+  metrics: { totalUsers, dailyActiveUsers, notesCreatedToday, notesCreatedThisMonth },
+  pendingChanges: [{ settingName, oldValue, newValue }]
+}
+```
+
+**Setting Object:**
+```javascript
+{
+  id, name, type, options, default,
+  opsLockState, // 'unlocked', 'locked-visible', 'locked-hidden'
+  userOverrides: [{ userId, value }]
+}
+```
+
+---
+
+## 5. User Flows
+
+### 5.1 Ops: New Practice Setup
+1. Create practice (IN_SETUP)
+2. Configure all settings
+3. Set access controls (lock/hide)
+4. Submit for approval (PENDING_APPROVAL)
+5. Approver reviews
+6. Approved → ACTIVE, PM gets access
+
+### 5.2 Ops: Modify Active Practice
+1. Lock practice (LOCKED_FOR_CHANGES)
+2. Make changes
+3. Submit for re-approval (PENDING_RE_APPROVAL)
+4. Approver reviews changes
+5. Approved → ACTIVE, PM access restored
+
+### 5.3 PM: Set User Override
+1. Navigate to setting
+2. Click "User Overrides"
+3. Select user
+4. Set custom value
+5. Save override
+6. User now uses override instead of default
+
+### 5.4 PM: Change Default
+1. Navigate to setting
+2. Change default value
+3. Auto-saved
+4. Users without overrides see new default
+5. Users with overrides keep custom values
+
+---
+
+## 6. Edge Cases
+
+### 6.1 Default Change with Existing Overrides
+- **Issue**: What happens when default changes but users have overrides?
+- **Solution**: Users with overrides keep their values, unaffected by default change
+
+### 6.2 Lock State Change on Active Practice
+- **Issue**: Ops changes lock state while practice is active
+- **Solution**: PM view updates immediately, setting becomes locked/unlocked
+
+### 6.3 Service Setting Override Behavior
+- **Issue**: Service default changes, what about individual overrides?
+- **Solution**: Individual service overrides remain unchanged
+
+### 6.4 User Deletion with Overrides
+- **Issue**: User deleted but has overrides
+- **Solution**: Overrides are deleted with user
+
+### 6.5 Practice Locked During PM Session
+- **Issue**: PM is using practice when Ops locks it
+- **Solution**: PM receives notification, access blocked immediately
+
+---
+
+## 7. Success Metrics
+
+### KPIs
+- Practice setup time: < 30 minutes
+- Approval turnaround: < 24 hours
+- Settings modification time: < 5 minutes
+- User satisfaction: > 4.5/5
+- Settings-related support tickets: < 3%
+
+---
+
+## 8. Future Enhancements
+
+- Audit log for all settings changes
+- Bulk practice import/export
+- Custom approval workflows
+- Practice templates
+- Advanced metrics dashboard
+- Mobile app support
+- Multi-language support
+- Integration with more EHR systems
+
+---
+
+## 9. Glossary
+
+- **PM**: Practice Manager
+- **Ops**: Operations team member
+- **Override**: User-specific setting value
+- **Default**: Practice-wide setting value
+- **Lock State**: Access level (unlocked/locked/hidden)
+- **DAU**: Daily Active Users
+- **EHR**: Electronic Health Record
+- **E/M**: Evaluation and Management codes
+
+---
+
+**Document Status:** Active
+**Last Review:** November 26, 2025
+**Next Review:** December 2025

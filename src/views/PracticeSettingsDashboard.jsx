@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Users, ChevronRight, Search, Shield, X, RotateCcw } from 'lucide-react';
+import { Settings, Users, ChevronRight, Search, Shield, X, RotateCcw, Lock, Eye, EyeOff } from 'lucide-react';
+import { useSettings } from '../contexts/SettingsContext';
 
-const PracticeSettingsDashboard = () => {
+const PracticeSettingsDashboard = ({ opsMode = false, canEdit = true }) => {
+  // Get settings from shared context
+  const {
+    settings,
+    updateSettingDefault,
+    updateSettingLockState,
+    updateServiceSettings
+  } = useSettings();
   const [currentView, setCurrentView] = useState('settings');
   const [selectedModule, setSelectedModule] = useState('note-settings');
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,6 +63,24 @@ const PracticeSettingsDashboard = () => {
 
   // User-specific settings overrides - stores custom settings per user per setting
   const [userSettingsOverrides, setUserSettingsOverrides] = useState({});
+
+  // Ops lock states - stores opsLockState for each setting (only used in opsMode)
+  const [opsLockStates, setOpsLockStates] = useState({});
+
+  // Helper function to get ops lock state for a setting
+  const getOpsLockState = (moduleId, settingId) => {
+    const key = `${moduleId}-${settingId}`;
+    return opsLockStates[key] || 'unlocked'; // default to unlocked
+  };
+
+  // Helper function to set ops lock state for a setting
+  const setOpsLockState = (moduleId, settingId, lockState) => {
+    const key = `${moduleId}-${settingId}`;
+    setOpsLockStates(prev => ({
+      ...prev,
+      [key]: lockState
+    }));
+  };
 
   // Helper function to get user-specific setting or default
   const getUserSetting = (userId, moduleId, settingId) => {
@@ -112,7 +138,7 @@ const PracticeSettingsDashboard = () => {
   // Helper function to detect redundant overrides when default value or lock state changes
   // An override is redundant when BOTH value and lock state match the defaults
   const detectRedundantOverrides = (moduleId, settingId, newDefaultValue, settingType, isLockStateChange = false) => {
-    const setting = moduleSettings[moduleId]?.settings.find(s => s.id === settingId);
+    const setting = settings[moduleId]?.settings.find(s => s.id === settingId);
     if (!setting) return [];
 
     const redundantOverrides = [];
@@ -210,7 +236,7 @@ Which is the same as the practice-wide default. An override must differ from the
   // Helper function to check if an override set matches the default set
   // For service-settings-combined, also pass newDefaultService to check both enabled services and default service
   const doesOverrideMatchDefault = (userId, moduleId, settingId, newValue, newLockState, newDefaultService) => {
-    const setting = moduleSettings[moduleId]?.settings.find(s => s.id === settingId);
+    const setting = settings[moduleId]?.settings.find(s => s.id === settingId);
     if (!setting) return false;
 
     const currentOverride = getUserSetting(userId, moduleId, settingId);
@@ -290,368 +316,6 @@ Which is the same as the practice-wide default. An override must differ from the
     });
   };
 
-  // Settings data structure - Complete with all settings
-  const settingsModules = {
-    'note-settings': {
-      name: 'Note Settings',
-      subtitle: 'Settings that affect your notes and other documents',
-      settings: [
-        {
-          id: 1,
-          name: 'Default Patient Pronoun',
-          type: 'dropdown',
-          options: ['He', 'She', 'They'],
-          default: 'They',
-          lockState: 'unlocked',
-          subtext: ''
-        },
-        {
-          id: 2,
-          name: 'Patient Name',
-          type: 'dropdown',
-          options: ['As Entered', 'Infer from Audio', '"The Patient"'],
-          default: 'As Entered',
-          lockState: 'unlocked',
-          subtexts: {
-            'As Entered': 'AI will use the entered patient name',
-            'Infer from Audio': 'AI will infer the patient name from the audio',
-            '"The Patient"': 'AI will refer to the patient as "The patient"'
-          }
-        },
-        {
-          id: 3,
-          name: 'Default Visit Type',
-          type: 'dropdown',
-          options: ['First Visit', 'Follow up'],
-          default: 'Follow up',
-          lockState: 'unlocked',
-          subtext: ''
-        },
-        {
-          id: 4,
-          name: 'Default Note View',
-          type: 'dropdown',
-          options: ['Section View', 'Full Note View'],
-          default: 'Full Note View',
-          lockState: 'unlocked',
-          subtexts: {
-            'Section View': 'By default, notes will open in Section View, each section in its own text box',
-            'Full Note View': 'By default, notes will open in Full Note View, everything in a single text box'
-          }
-        },
-        {
-          id: 5,
-          name: 'Capture Dictation Separately',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': 'A new section "Verbatim Dictation" will be inserted in the note',
-            'False': 'Enable to insert a new section "Verbatim Dictation" to capture all dictation'
-          }
-        },
-        {
-          id: 6,
-          name: 'Skip empty sections in Note',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'True',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': '',
-            'False': 'Enable to hide empty sections in your notes'
-          }
-        }
-      ]
-    },
-    'controls': {
-      name: 'Controls',
-      subtitle: 'Settings that affect app behaviour',
-      settings: [
-        {
-          id: 20,
-          name: 'Timezone',
-          type: 'dropdown',
-          options: [
-            'Eastern (America/New York)', 
-            'Central (America/Chicago)', 
-            'Mountain (America/Denver)', 
-            'Pacific (America/Los Angeles)'
-          ],
-          default: 'Eastern (America/New York)',
-          lockState: 'unlocked',
-          subtext: '',
-          required: true
-        },
-        {
-          id: 21,
-          name: '2-factor Authentication',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': 'You will receive an OTP on email for every login in addition to your access code',
-            'False': 'Enable to receive an OTP on email for every login in addition to your access code'
-          }
-        },
-        {
-          id: 22,
-          name: 'Send Note on Email',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': '',
-            'False': 'Enable only if your email complies with Privacy and Data Protection laws'
-          },
-          requiresAttestation: true
-        },
-        {
-          id: 23,
-          name: 'Send Transcript in Email',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtext: '',
-          dependency: 22
-        },
-        {
-          id: 24,
-          name: 'Play Recording Consent Disclaimer',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': 'Recording consent disclaimer will play every time a new consult is started',
-            'False': 'Enable to play a recording consent disclaimer before every consult'
-          }
-        },
-        {
-          id: 25,
-          name: 'Delete Consults',
-          type: 'dropdown',
-          options: [
-            '1 day', '2 days', '3 days', '4 days', '5 days', '6 days',
-            '1 week', '2 weeks', '3 weeks',
-            '1 month', '2 months', '3 months', '4 months',
-            'Custom',
-            'Never'
-          ],
-          default: '1 month',
-          lockState: 'unlocked',
-          subtext: ''
-        }
-      ]
-    },
-    'em-settings': {
-      name: 'E/M Settings',
-      subtitle: 'Settings that affect E/M codes',
-      settings: [
-        {
-          id: 41,
-          name: 'Service Settings',
-          type: 'service-settings-combined',
-          options: ['Outpatient', 'Inpatient', 'Emergency Services', 'Home Services', 'Nursing Facilities'],
-          default: ['Outpatient'], // enabled services
-          defaultService: 'Outpatient', // default service
-          lockState: 'unlocked',
-          subtext: 'Configure which service settings are available and set the default.'
-        },
-        {
-          id: 43,
-          name: 'Enable Preventive Medicine Service',
-          type: 'toggle',
-          options: ['True', 'False'],
-          default: 'False',
-          lockState: 'unlocked',
-          subtexts: {
-            'True': '',
-            'False': 'Enable to see Preventive Visit (eg. Annual check up) as a consult option for E/M codes'
-          }
-        }
-      ]
-    },
-    'ehr-settings-amd': {
-      name: 'EHR Settings - AMD',
-      subtitle: 'Settings that control AMD EHR integration and synchronization',
-      settings: [
-        {
-          id: 71,
-          name: 'Appointments Range',
-          type: 'range-selector',
-          options: ['1 day', '3 days', '7 days', '14 days', '21 days', '30 days', '45 days', '60 days', '90 days'],
-          default: '30 days',
-          lockState: 'unlocked',
-          subtext: 'How far in the future should the appointments be pulled from the EHR / PMS / Calendar'
-        },
-        {
-          id: 72,
-          name: 'Appointments Order',
-          type: 'order-list',
-          options: ['Today', 'Future', 'Past', 'Day After Tomorrow'],
-          default: ['Today', 'Future', 'Past'],
-          lockState: 'unlocked',
-          subtext: 'In which order should they show up in the "Link Appointment" popup? Drag to reorder'
-        },
-        {
-          id: 73,
-          name: 'Daily appointment sync time',
-          type: 'time-multiselect',
-          options: [
-            '5:00 AM', '5:30 AM', '6:00 AM', '6:30 AM', '7:00 AM', '7:30 AM', '8:00 AM', '8:30 AM',
-            '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
-            '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM',
-            '5:00 PM'
-          ],
-          default: [],
-          lockState: 'unlocked',
-          subtext: 'Times shown in selected timezone (30min increments). Max 6 times'
-        },
-        {
-          id: 75,
-          name: 'Auto-create Consult Cards',
-          type: 'toggle',
-          options: ['On', 'Off'],
-          default: 'On',
-          lockState: 'unlocked',
-          subtext: 'Automatically create consultation cards for appointments'
-        },
-        {
-          id: 76,
-          name: 'Allow repeat note push',
-          type: 'toggle',
-          options: ['Yes', 'No'],
-          default: 'Off',
-          lockState: 'unlocked',
-          subtext: 'Allow pushing updated notes to EHR more than once'
-        },
-        {
-          id: 77,
-          name: 'Push to EHR automatically',
-          type: 'toggle',
-          options: ['On', 'Off'],
-          default: 'Off',
-          lockState: 'unlocked',
-          subtext: 'Automatically push completed notes to EHR system'
-        }
-      ]
-    },
-    'ehr-settings-athena': {
-      name: 'EHR Settings - Athena',
-      subtitle: 'Settings that control Athena EHR integration and synchronization',
-      settings: [
-        {
-          id: 81,
-          name: 'Appointments Range',
-          type: 'range-selector',
-          options: ['1 day', '3 days', '7 days', '14 days', '21 days', '30 days', '45 days', '60 days', '90 days'],
-          default: '30 days',
-          lockState: 'unlocked',
-          subtext: 'How far in the future should the appointments be pulled from the EHR / PMS / Calendar'
-        },
-        {
-          id: 82,
-          name: 'Appointments Order',
-          type: 'order-list',
-          options: ['Today', 'Future', 'Past', 'Day After Tomorrow'],
-          default: ['Today', 'Future', 'Past'],
-          lockState: 'unlocked',
-          subtext: 'In which order should they show up in the "Link Appointment" popup? Drag to reorder'
-        },
-        {
-          id: 83,
-          name: 'Daily appointment sync time',
-          type: 'time-multiselect',
-          options: [
-            '5:00 AM', '5:30 AM', '6:00 AM', '6:30 AM', '7:00 AM', '7:30 AM', '8:00 AM', '8:30 AM',
-            '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
-            '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM',
-            '5:00 PM'
-          ],
-          default: [],
-          lockState: 'unlocked',
-          subtext: 'Times shown in selected timezone (30min increments). Max 6 times'
-        },
-        {
-          id: 85,
-          name: 'Auto-create Consult Cards',
-          type: 'toggle',
-          options: ['On', 'Off'],
-          default: 'On',
-          lockState: 'unlocked',
-          subtext: 'Automatically create consultation cards for appointments'
-        },
-        {
-          id: 86,
-          name: 'Allow repeat note push',
-          type: 'toggle',
-          options: ['Yes', 'No'],
-          default: 'Off',
-          lockState: 'unlocked',
-          subtext: 'Allow pushing updated notes to EHR more than once'
-        },
-        {
-          id: 87,
-          name: 'Push to EHR automatically',
-          type: 'toggle',
-          options: ['On', 'Off'],
-          default: 'Off',
-          lockState: 'unlocked',
-          subtext: 'Automatically push completed notes to EHR system'
-        },
-        {
-          id: 88,
-          name: 'Document Types to Pull From EHR',
-          type: 'multiselect',
-          options: [
-            'Lab Reports',
-            'Discharge Summary',
-            'Radiology Reports',
-            'Pathology Reports',
-            'Consultation Notes',
-            'Operative Reports',
-            'Progress Notes',
-            'Medication Lists',
-            'Immunization Records',
-            'Imaging Studies'
-          ],
-          default: ['Lab Reports', 'Discharge Summary', 'Radiology Reports'],
-          lockState: 'unlocked',
-          subtext: 'Select which document types should be automatically pulled from the EHR'
-        }
-      ]
-    },
-    'teleconsult-settings': {
-      name: 'Teleconsult Settings',
-      subtitle: 'Configure your teleconsult integrations',
-      settings: [
-        {
-          id: 71,
-          name: 'Google Calendar',
-          type: 'google-signin',
-          options: [],
-          default: false,
-          lockState: 'unlocked',
-          subtext: 'This option is only visible to users who have signed up for "Google Calendar" as EHR.'
-        },
-        {
-          id: 72,
-          name: 'Zoom',
-          type: 'zoom-check',
-          options: [],
-          default: false,
-          lockState: 'unlocked',
-          subtext: 'Connect Marvix app via Zoom marketplace. Consults via Zoom are not linked to an appointment - new consult is created.'
-        }
-      ]
-    }
-  };
-
   // All users data - both primary and secondary accounts
   const [allUsers, setAllUsers] = useState([
     { id: 1, name: 'Dr. Sarah Johnson', type: 'primary', specialty: 'Cardiology', email: 'sarah.johnson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
@@ -676,15 +340,13 @@ Which is the same as the practice-wide default. An override must differ from the
     }
   });
 
-  const [moduleSettings, setModuleSettings] = useState(settingsModules);
-
   const updateSettingState = (moduleId, settingId, property, value) => {
     const isLockStateChange = property === 'lockState';
     const isDefaultValueChange = property === 'default';
 
     // If changing the default value or lock state, check for redundant overrides
     if (isDefaultValueChange || isLockStateChange) {
-      const setting = moduleSettings[moduleId]?.settings.find(s => s.id === settingId);
+      const setting = settings[moduleId]?.settings.find(s => s.id === settingId);
       if (setting) {
         const redundantOverrides = detectRedundantOverrides(
           moduleId,
@@ -714,26 +376,29 @@ Which is the same as the practice-wide default. An override must differ from the
     }
 
     // If no redundant overrides or not changing default/lock state, proceed with update
-    setModuleSettings(prev => ({
-      ...prev,
-      [moduleId]: {
-        ...prev[moduleId],
-        settings: prev[moduleId].settings.map(setting =>
-          setting.id === settingId ? { ...setting, [property]: value } : setting
-        )
+    // Use context methods for lock state changes
+    if (isLockStateChange) {
+      updateSettingLockState(moduleId, settingId, value);
+    } else if (property === 'default') {
+      updateSettingDefault(moduleId, settingId, value);
+    } else if (property === 'defaultService') {
+      // For service settings, we need to pass the enabled services too
+      const setting = settings[moduleId]?.settings.find(s => s.id === settingId);
+      if (setting && setting.type === 'service-settings-combined') {
+        updateServiceSettings(moduleId, settingId, setting.default, value);
       }
-    }));
+    }
   };
 
   // Helper functions for settings logic
   const getSetting = (moduleId, settingId) => {
-    return moduleSettings[moduleId]?.settings.find(s => s.id === settingId);
+    return settings[moduleId]?.settings.find(s => s.id === settingId);
   };
 
   const isSettingEnabled = (setting) => {
     if (!setting.dependency) return true;
 
-    const dependentSetting = Object.values(moduleSettings)
+    const dependentSetting = Object.values(settings)
       .flatMap(module => module.settings)
       .find(s => s.id === setting.dependency);
 
@@ -752,7 +417,7 @@ Which is the same as the practice-wide default. An override must differ from the
   const getAvailableOptions = (setting) => {
     if (setting.dependency === 41) {
       // Get enabled services from setting 41
-      const enabledServicesSetting = Object.values(moduleSettings)
+      const enabledServicesSetting = Object.values(settings)
         .flatMap(module => module.settings)
         .find(s => s.id === 41);
       return enabledServicesSetting?.default || [];
@@ -1236,18 +901,12 @@ Which is the same as the practice-wide default. An override must differ from the
                     overrideCleanupData.settingId
                   );
 
-                  // Now proceed with updating the default value or lock state
-                  setModuleSettings(prev => ({
-                    ...prev,
-                    [overrideCleanupData.moduleId]: {
-                      ...prev[overrideCleanupData.moduleId],
-                      settings: prev[overrideCleanupData.moduleId].settings.map(setting =>
-                        setting.id === overrideCleanupData.settingId
-                          ? { ...setting, [overrideCleanupData.property]: overrideCleanupData.newDefault }
-                          : setting
-                      )
-                    }
-                  }));
+                  // Now proceed with updating the default value or lock state using context
+                  if (overrideCleanupData.isLockStateChange) {
+                    updateSettingLockState(overrideCleanupData.moduleId, overrideCleanupData.settingId, overrideCleanupData.newDefault);
+                  } else if (overrideCleanupData.property === 'default') {
+                    updateSettingDefault(overrideCleanupData.moduleId, overrideCleanupData.settingId, overrideCleanupData.newDefault);
+                  }
                 }
                 setShowOverrideCleanupModal(false);
                 setOverrideCleanupData(null);
@@ -2770,7 +2429,7 @@ Which is the same as the practice-wide default. An override must differ from the
           // For Daily appointment sync time (id 73 or 83), get options dynamically based on timezone
           const timeOptions = (setting.id === 73 || setting.id === 83)
             ? (() => {
-                const currentTimezone = settingsModules['controls'].settings.find(s => s.id === 20)?.default || 'Eastern (America/New York)';
+                const currentTimezone = settings['controls'].settings.find(s => s.id === 20)?.default || 'Eastern (America/New York)';
                 return getTimeOptionsForTimezone(currentTimezone);
               })()
             : setting.options;
@@ -2780,7 +2439,7 @@ Which is the same as the practice-wide default. An override must differ from the
               <div className="text-sm text-gray-600 mb-2">
                 Select up to {maxSelections} sync times (selected: {selectedTimes.length}/{maxSelections})
                 {(setting.id === 73 || setting.id === 83) && (() => {
-                  const currentTimezone = settingsModules['controls'].settings.find(s => s.id === 20)?.default || 'Eastern (America/New York)';
+                  const currentTimezone = settings['controls'].settings.find(s => s.id === 20)?.default || 'Eastern (America/New York)';
                   const tzLabel = currentTimezone.match(/\((.*?)\)/)?.[1] || currentTimezone;
                   return <span className="ml-2 text-xs text-gray-500">({tzLabel})</span>;
                 })()}
@@ -3188,8 +2847,29 @@ Which is the same as the practice-wide default. An override must differ from the
             </div>
           </div>
 
-          {/* Show lock controls based on view */}
-          {(currentView === 'settings' || showUserOverride) && (
+          {/* Show Ops lock controls when in opsMode */}
+          {opsMode && !showUserOverride && (
+            <div className="flex items-center gap-2 ml-6">
+              <label className="text-xs font-medium text-gray-600 mr-2">PM Access:</label>
+              <select
+                value={getOpsLockState(moduleId, setting.id)}
+                onChange={(e) => {
+                  setOpsLockState(moduleId, setting.id, e.target.value);
+                }}
+                disabled={!canEdit}
+                className={`px-3 py-1 border border-gray-300 rounded-md text-xs focus:ring-2 focus:ring-purple-500 flex items-center gap-2 ${
+                  !canEdit ? 'opacity-50 cursor-not-allowed' : ''
+                }`}
+              >
+                <option value="unlocked">👁️ Unlocked (View & Edit)</option>
+                <option value="locked-visible">🔒 Locked (View Only)</option>
+                <option value="locked-hidden">🚫 Hidden</option>
+              </select>
+            </div>
+          )}
+
+          {/* Show PM lock controls based on view (only when not in opsMode) */}
+          {!opsMode && (currentView === 'settings' || showUserOverride) && (
             <div className="flex items-center gap-2 ml-6">
               <label className="text-xs font-medium text-gray-600 mr-2">Lock:</label>
               <select
@@ -3432,7 +3112,7 @@ Which is the same as the practice-wide default. An override must differ from the
 
           {currentView === 'settings' && (
             <div className="ml-6 space-y-1 border-l-2 border-gray-200 pl-4">
-              {Object.entries(moduleSettings).map(([key, module]) => (
+              {Object.entries(settings).map(([key, module]) => (
                 <button
                   key={key}
                   onClick={() => setSelectedModule(key)}
@@ -3486,17 +3166,17 @@ Which is the same as the practice-wide default. An override must differ from the
           <div className="flex items-center justify-between mb-6">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                {moduleSettings[selectedModule]?.name}
+                {settings[selectedModule]?.name}
               </h1>
-              {moduleSettings[selectedModule]?.subtitle && (
-                <p className="text-gray-600 text-lg">{moduleSettings[selectedModule].subtitle}</p>
+              {settings[selectedModule]?.subtitle && (
+                <p className="text-gray-600 text-lg">{settings[selectedModule].subtitle}</p>
               )}
             </div>
           </div>
         </div>
 
         <div className="space-y-6">
-          {moduleSettings[selectedModule]?.settings.map(setting => (
+          {settings[selectedModule]?.settings.map(setting => (
             <SettingRow
               key={setting.id}
               setting={setting}

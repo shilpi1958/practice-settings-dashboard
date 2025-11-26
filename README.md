@@ -1,95 +1,276 @@
 # Practice Settings Dashboard
 
-A complete React application for managing healthcare practice settings and user permissions.
+A complete React application for managing healthcare practice settings with dual-role access (Practice Manager and Operations).
 
 ## Features
 
-- ✅ Complete Settings System (24+ settings across 5 modules)
-- ✅ User Management (Doctors and Secondary Accounts)
-- ✅ Global Permissions Management
-- ✅ Account Suspension and PIN Reset
-- ✅ Link Management between Doctors and Staff
-- ✅ Professional UI with Tailwind CSS
+- ✅ **Dual-Role System**: PM (Practice Manager) and Ops (Operations) views
+- ✅ **Single Source of Truth**: Shared settings context for data consistency
+- ✅ **Complete Settings System**: 45+ settings across 6 modules
+- ✅ **Access Control**: Ops can lock/hide settings from PM
+- ✅ **User Management**: Doctors and secondary accounts
+- ✅ **User Override System**: Customize settings per user
+- ✅ **Practice Workflow**: Setup → Approval → Active states
+- ✅ **Professional UI**: Built with Tailwind CSS
 
-## Setup Instructions
+## Quick Start
 
 ### Prerequisites
 - Node.js (version 14 or higher)
-- npm or yarn package manager
+- npm package manager
 
 ### Installation
 
-1. **Download the project files** to your computer
-
-2. **Open terminal/command prompt** and navigate to the project folder:
+1. **Navigate to the project folder**:
    ```bash
-   cd practice-settings-dashboard
+   cd Marvix_setting
    ```
 
-3. **Install dependencies**:
+2. **Install dependencies**:
    ```bash
    npm install
    ```
 
-4. **Start the development server**:
+3. **Start the development server**:
    ```bash
    npm start
    ```
 
-5. **Open your browser** and go to:
+4. **Open your browser** at:
    ```
    http://localhost:3000
    ```
 
-## Available Scripts
+### Alternative: Use Setup Scripts
 
-- `npm start` - Runs the app in development mode
-- `npm run build` - Builds the app for production
-- `npm test` - Launches the test runner
-- `npm run eject` - Ejects from Create React App (one-way operation)
+**Windows**:
+```bash
+scripts/setup.bat
+```
+
+**Mac/Linux**:
+```bash
+chmod +x scripts/setup.sh
+./scripts/setup.sh
+```
 
 ## Project Structure
 
 ```
-practice-settings-dashboard/
-├── public/
-│   └── index.html
-├── src/
-│   ├── App.js
-│   ├── index.js
-│   ├── index.css
-│   └── PracticeSettingsDashboard.jsx
+Marvix_setting/
+├── README.md
 ├── package.json
-└── README.md
+├── package-lock.json
+├── .gitignore
+│
+├── docs/                        # All documentation
+│   ├── PRD.md                   # Product requirements
+│   ├── ARCHITECTURE.md          # System architecture
+│   ├── TECHNICAL_DOCUMENTATION.md # Developer technical guide
+│   ├── TESTING_GUIDE.md         # Testing instructions
+│   ├── DEVELOPER_SETUP.md       # Development setup guide
+│   └── USER_GUIDES/             # User documentation
+│       ├── PM_GUIDE.md          # Practice Manager guide
+│       └── OPS_GUIDE.md         # Operations guide
+│
+├── scripts/                     # Setup scripts
+│   ├── setup.sh                 # Mac/Linux setup
+│   └── setup.bat                # Windows setup
+│
+├── public/                      # Static assets
+│   └── index.html
+│
+└── src/
+    ├── App.js                   # Main app component
+    ├── index.js                 # Entry point
+    ├── index.css                # Global styles
+    │
+    ├── contexts/                # React contexts
+    │   └── SettingsContext.jsx  # Single source of truth for settings
+    │
+    ├── views/                   # Main view components
+    │   ├── OpsDashboard.jsx     # Ops role dashboard
+    │   ├── OpsSettingsView.jsx  # Ops settings interface
+    │   └── PracticeSettingsDashboard.jsx  # PM settings interface
+    │
+    ├── components/              # Reusable components
+    └── utils/                   # Utility functions
 ```
 
-## Dependencies
+## Available Scripts
 
-- React 18.2.0
-- Lucide React (for icons)
-- Tailwind CSS (for styling)
-- React Scripts (for build tools)
+- **`npm start`** - Runs the app in development mode (http://localhost:3000)
+- **`npm run build`** - Builds the app for production
+- **`npm test`** - Launches the test runner
+- **`npm run eject`** - Ejects from Create React App (⚠️ one-way operation)
 
-## Usage
+## Core Concepts
 
-1. **Settings Management**: Click "Settings Setup" to configure practice-wide settings
-2. **User Management**: Click "User Management" to manage doctors and secondary accounts
-3. **Global Permissions**: Select secondary accounts to configure their permissions
-4. **Account Actions**: Use "Manage Access" tab to suspend accounts or reset PINs
+### Dual-Role System
+
+The application supports two distinct roles:
+
+1. **PM (Practice Manager)**:
+   - Configures practice-wide settings
+   - Manages users and their permissions
+   - Views and edits settings (unless locked by Ops)
+
+2. **Ops (Operations)**:
+   - Configures settings before PM gets access
+   - Controls what PM can see and edit
+   - Manages practice approval workflow
+   - Can lock settings as "View Only" or hide them completely
+
+### Single Source of Truth
+
+Both PM and Ops views share the **same settings data** stored in `SettingsContext`:
+- Changes in PM view instantly appear in Ops view
+- Changes in Ops view instantly appear in PM view
+- No data duplication or synchronization issues
+
+See [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) for detailed testing instructions.
+
+### Settings Modules
+
+The application includes 6 comprehensive settings modules:
+
+1. **Note Settings** - Patient pronouns, note views, dictation
+2. **Controls** - Timezone, authentication, email settings
+3. **E/M Settings** - Service types, preventive medicine
+4. **EHR Settings - AMD** - Appointments, sync, auto-creation
+5. **EHR Settings - Athena** - Integration with Athena EHR
+6. **Teleconsult Settings** - Google Calendar, Zoom integration
+
+### Ops Workflow States
+
+Practices go through different states in the Ops system:
+
+- **IN_SETUP** - Ops is configuring settings
+- **PENDING_APPROVAL** - Awaiting approver review
+- **ACTIVE** - Practice is live, PM has access
+- **LOCKED_FOR_CHANGES** - Ops is modifying active practice
+- **PENDING_RE_APPROVAL** - Modified practice awaiting approval
+
+## Testing
+
+### Test Practice
+
+A special **"🧪 Test Practice"** is pre-configured to demonstrate the single source of truth:
+
+1. Switch to **Ops View**
+2. Click "Configure" on 🧪 Test Practice
+3. View pre-configured settings (Patient Pronoun = "He", Timezone = "Pacific", etc.)
+4. Switch to **PM View**
+5. Verify you see the exact same values
+6. Make a change in PM view
+7. Switch back to Ops view and verify the change appears
+
+**Full testing instructions**: See [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md)
+
+## Key Dependencies
+
+- **React** 18.2.0 - UI framework
+- **Lucide React** - Icon library
+- **Tailwind CSS** - Utility-first CSS framework
+- **Create React App** - Build tooling
+
+## Documentation
+
+### For Users
+- **[Practice Manager Guide](docs/USER_GUIDES/PM_GUIDE.md)** - Complete PM user guide
+- **[Operations Guide](docs/USER_GUIDES/OPS_GUIDE.md)** - Ops member & approver guide
+
+### For Developers
+- **[PRD](docs/PRD.md)** - Product requirements & features
+- **[Architecture](docs/ARCHITECTURE.md)** - System architecture & data flow
+- **[Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)** - Developer technical guide
+- **[Developer Setup](docs/DEVELOPER_SETUP.md)** - Development environment setup
+- **[Testing Guide](docs/TESTING_GUIDE.md)** - Testing procedures
+
+## Usage Guide
+
+### PM View
+
+1. **Settings**: Configure practice-wide default values
+2. **User Management**: Add/remove doctors and staff
+3. **User Overrides**: Set custom values for specific users
+4. **Lock States**: Control which users can edit settings
+
+### Ops View
+
+1. **Practice List**: View all practices and their states
+2. **Configure Practice**: Set up settings before PM access
+3. **Access Control**: Lock settings or hide them from PM
+4. **Approval**: Review and approve practice configurations
 
 ## Troubleshooting
 
-If you encounter any issues:
+### Common Issues
 
-1. Make sure Node.js is installed: `node --version`
-2. Clear npm cache: `npm cache clean --force`
-3. Delete node_modules and reinstall: `rm -rf node_modules && npm install`
-4. Check that port 3000 is available
+**Port already in use**:
+```bash
+# Kill process on port 3000
+lsof -ti:3000 | xargs kill -9
+```
+
+**Dependencies not installing**:
+```bash
+npm cache clean --force
+rm -rf node_modules package-lock.json
+npm install
+```
+
+**App not reflecting changes**:
+```bash
+# Clear build cache
+rm -rf build
+npm start
+```
+
+### Getting Help
+
+1. Check the [Developer Setup](docs/DEVELOPER_SETUP.md)
+2. Review [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)
+3. Read error messages in browser console (F12)
+4. Check Node.js version: `node --version` (should be 14+)
 
 ## Development
 
-The app is built with Create React App and uses:
-- Functional components with React Hooks
-- Tailwind CSS for styling
-- Lucide React for icons
-- Modern JavaScript (ES6+)
+### Adding New Settings
+
+1. Add setting definition to `src/contexts/SettingsContext.jsx`
+2. Setting automatically appears in both PM and Ops views
+3. No additional code needed - uses shared rendering logic
+
+### Code Organization
+
+- **Contexts** (`src/contexts/`): Shared state management
+- **Views** (`src/views/`): Main page components
+- **Components** (`src/components/`): Reusable UI components
+- **Utils** (`src/utils/`): Helper functions
+
+### Best Practices
+
+- ✅ Always use `useSettings()` hook to access settings
+- ✅ Never duplicate settings data
+- ✅ Use context methods to update settings
+- ✅ Test changes in both PM and Ops views
+- ✅ Follow existing component patterns
+
+## Contributing
+
+When making changes:
+
+1. Ensure single source of truth is maintained
+2. Test in both PM and Ops views
+3. Update documentation if adding features
+4. Follow existing code style and structure
+
+## License
+
+This project is for healthcare practice management use.
+
+---
+
+**Version**: 2.0 (Single Source of Truth Implementation)
+**Last Updated**: November 25, 2025

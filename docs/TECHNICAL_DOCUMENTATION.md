@@ -1,643 +1,553 @@
-# Practice Settings Dashboard - Technical Documentation
+# Technical Documentation
 
-## Table of Contents
-1. [System Overview](#system-overview)
-2. [Architecture](#architecture)
-3. [Data Structures](#data-structures)
-4. [Key Components](#key-components)
-5. [Validation System](#validation-system)
-6. [Override Management](#override-management)
-7. [API Reference](#api-reference)
-8. [Testing Guide](#testing-guide)
+Developer-focused technical details for the Practice Settings Dashboard.
 
 ---
 
-## System Overview
+## Overview
 
-The Practice Settings Dashboard is a React-based application for managing healthcare practice settings with user-specific overrides. It implements a set-theory-based override system ensuring no redundant configurations exist.
+React-based healthcare settings management with dual-role access (Operations & Practice Managers), built on React Context API for shared state management.
 
-### Key Features
-- ✅ Practice-wide default settings management
-- ✅ User-specific override system
-- ✅ Lock state management (unlocked, locked-visible, locked-hidden)
-- ✅ Automatic redundancy detection and cleanup
-- ✅ Creation-time validation to prevent matching overrides
-- ✅ Support for multiple setting types (toggles, dropdowns, multiselect, etc.)
-- ✅ Service settings with enabled services + default service
-
-### Technology Stack
-- **Frontend**: React 18.2.0
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
-- **Build Tool**: Create React App
+**Key Technologies:**
+- React 18.2.0
+- React Context API
+- Tailwind CSS
+- Lucide React icons
 
 ---
 
-## Architecture
+## Settings System Architecture
 
-### Core Principle
-
-**An override should ONLY exist when it differs from the practice defaults.**
-
-For standard settings:
-- Override = `{value, lockState}` where **BOTH** differ from defaults OR at least one differs
-- When defaults change, check if override matches new defaults
-- If both match → Remove override (redundant)
-
-For service-settings-combined:
-- Override = `{enabledServices, defaultService, lockState}` where at least one component differs
-- All three components must match for the override to be considered redundant
-
-### Set Theory Model
-
-```
-Default Set (D):        {value, lockState}
-Override Set (O):       {value, lockState}
-
-Valid Override:   O ≠ D  (at least one component differs)
-Invalid Override: O == D (all components match)
-
-Constraint: ∀ user overrides O_user, O_user ≠ D
-```
-
-### System Flow
-
-```
-┌─────────────────────────────────────────────┐
-│            USER ACTIONS                     │
-└─────────────────────────────────────────────┘
-                    │
-        ┌───────────┴──────────────┐
-        │                          │
-   ┌────▼────────┐          ┌──────▼────────┐
-   │   Create    │          │    Modify     │
-   │  Override   │          │   Defaults    │
-   └────┬────────┘          └──────┬────────┘
-        │                          │
-        │ Validation               │ Detection
-        │                          │
-   ┌────▼──────────────┐    ┌──────▼────────────────┐
-   │  Check if matches │    │ Find matching         │
-   │  defaults         │    │ overrides             │
-   └────┬──────────────┘    └──────┬────────────────┘
-        │                          │
-     ┌──▼──┐                  ┌────▼────┐
-     │Block│                  │ Confirm │
-     └─────┘                  └────┬────┘
-                                   │
-                            ┌──────▼──────┐
-                            │   Remove    │
-                            │  Overrides  │
-                            └─────────────┘
-```
-
----
-
-## Data Structures
-
-### Setting Object
+### Setting Structure
 
 ```javascript
 {
-  id: number,              // Unique identifier
-  name: string,            // Display name
-  type: string,            // 'toggle', 'dropdown', 'multiselect', etc.
-  options: array,          // Available options (for dropdowns, etc.)
-  default: any,            // Default value
-  defaultService: string,  // For service-settings-combined only
-  lockState: string,       // 'unlocked', 'locked-visible', 'locked-hidden'
-  subtext: string,         // Help text
-  dependsOn: object,       // Optional dependency configuration
-  subtexts: object         // Conditional help texts
+  id: 20,
+  name: 'Timezone',
+  type: 'dropdown',
+  options: ['Eastern', 'Central', 'Mountain', 'Pacific'],
+  default: 'Eastern',
+
+  // Ops access control
+  opsLockState: 'unlocked', // 'unlocked' | 'locked-visible' | 'locked-hidden'
+
+  // User overrides (PM-managed)
+  userLockStates: {
+    'user-1': { value: 'Pacific' },
+    'user-2': { value: 'Central' }
+  }
 }
 ```
 
-### Override Object
+### Setting Types
 
+- **toggle**: Boolean on/off
+- **dropdown**: Single selection
+- **multiselect**: Multiple selections
+- **order-list**: Drag-and-drop reorderable
+- **service-settings-combined**: Enabled services + default service
+- **google-signin**: Google Calendar integration
+- **zoom-check**: Zoom integration status
+
+---
+
+## User Override System
+
+### How Overrides Work
+
+**Priority Hierarchy:**
+```
+User Override > Practice Default
+```
+
+**Key Principles:**
+1. User overrides are user-specific values
+2. Independent of practice defaults
+3. Changing default does NOT affect overridden users
+4. Deleting override reverts user to default
+
+### Override Resolution
+
+```javascript
+function getUserSettingValue(userId, moduleId, settingId) {
+  const setting = settings[moduleId].settings.find(s => s.id === settingId);
+
+  // Check for user override
+  if (setting.userLockStates?.[userId]) {
+    return setting.userLockStates[userId].value;  // Return override
+  }
+
+  // Fallback to default
+  return setting.default;
+}
+```
+
+### What Happens When Defaults Change?
+
+**Scenario**: PM changes practice default from "Eastern" to "Pacific"
+
+**Result:**
+- Users **WITHOUT** overrides: Now see "Pacific"
+- Users **WITH** overrides: Keep their custom values (unchanged)
+
+**Example:**
+```
+Before:
+- Default: Eastern
+- Dr. Smith override: Pacific
+- Dr. Jones: (no override, uses default)
+
+After PM changes default to "Central":
+- Default: Central
+- Dr. Smith: Pacific (unchanged - has override)
+- Dr. Jones: Central (changed - uses new default)
+```
+
+---
+
+## Access Control System
+
+### Ops Lock States
+
+**Three Access Levels:**
+
+#### 1. Unlocked (`unlocked`)
+- PM can **view and edit**
+- Default access level
+- For practice-customizable settings
+
+#### 2. Locked - Visible (`locked-visible`)
+- PM can **view only** (disabled in UI)
+- Cannot modify
+- For organization-wide standards
+
+#### 3. Locked - Hidden (`locked-hidden`)
+- **Completely invisible** to PM
+- For sensitive/technical settings
+- Managed entirely by Operations
+
+### Filter Implementation
+
+```javascript
+getFilteredSettingsForPM(moduleId) {
+  return settings[moduleId].settings.filter(
+    setting => setting.opsLockState !== 'locked-hidden'
+  );
+}
+```
+
+PM view only loads settings where `opsLockState !== 'locked-hidden'`.
+
+---
+
+## Service Settings
+
+### Service-Settings-Combined Type
+
+Special setting type that combines:
+1. **Enabled Services**: List of active services (multiselect)
+2. **Default Service**: Default selected service (dropdown)
+3. **Lock State**: Access control
+
+**Structure:**
 ```javascript
 {
-  value: any,              // Override value (undefined if not overridden)
-  lockState: string,       // Override lock state (undefined if not overridden)
-  defaultService: string   // For service-settings-combined only
+  type: 'service-settings-combined',
+  default: ['Outpatient', 'Inpatient'],  // Enabled services
+  defaultService: 'Outpatient',           // Default service
+  opsLockState: 'unlocked'
 }
 ```
 
-### Storage Key Format
+### Service Override Behavior
 
-```javascript
-// User setting overrides are stored with composite keys:
-`${userId}-${moduleId}-${settingId}`
+When service-level default changes:
+- Individual services **without overrides**: Use new default
+- Individual services **with overrides**: Keep their values
 
-// Example: "1-email-22" for user 1, email module, setting 22
+**Example:**
+```
+Service Category: E/M Services
+Default Time: 15 minutes
+
+Individual Services:
+- Office Visit: 15 min (uses default)
+- New Patient: 30 min (has override)
+
+PM changes default to 20 min:
+- Office Visit: 20 min (updated)
+- New Patient: 30 min (unchanged - has override)
 ```
 
 ---
 
-## Key Components
+## Practice Workflow States
 
-### 1. PracticeSettingsDashboard (Main Component)
+### State Transitions
 
-**Location**: `src/PracticeSettingsDashboard.jsx`
+```
+Initial Setup:
+IN_SETUP → PENDING_APPROVAL → ACTIVE
 
-**Responsibilities**:
-- Manages all state (settings, overrides, users, modals)
-- Coordinates validation and override operations
-- Renders all UI components
+Modification:
+ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 
-**Key State Variables**:
-```javascript
-const [moduleSettings, setModuleSettings] = useState({})
-const [userSettingsOverrides, setUserSettingsOverrides] = useState({})
-const [selectedUser, setSelectedUser] = useState(null)
-const [showAddOverrideModal, setShowAddOverrideModal] = useState(false)
-const [showOverrideCleanupModal, setShowOverrideCleanupModal] = useState(false)
+Rejection:
+PENDING_APPROVAL → IN_SETUP
+PENDING_RE_APPROVAL → IN_SETUP
 ```
 
-### 2. SettingRow Component
+### State Definitions
 
-**Location**: `src/PracticeSettingsDashboard.jsx` (lines 2530+)
-
-**Responsibilities**:
-- Renders individual setting rows
-- Handles inline value/lock state changes
-- Triggers validation on user changes
-- Supports both practice defaults and user overrides
-
-### 3. AddOverrideModal Component
-
-**Location**: `src/PracticeSettingsDashboard.jsx` (lines 1308+)
-
-**Responsibilities**:
-- Allows adding new user overrides
-- Validates before saving
-- Shows inline error messages for validation failures
-- Handles all setting types including service-settings-combined
-
-**Key Features**:
-- User selection dropdown
-- Setting value input (type-specific)
-- Lock state selector
-- Inline validation error display
-- Auto-clears error on user input
-
-### 4. OverrideCleanupModal Component
-
-**Location**: `src/PracticeSettingsDashboard.jsx` (lines 1091+)
-
-**Responsibilities**:
-- Shows users affected when defaults change
-- Lists overrides that will be removed
-- Confirms before removing redundant overrides
+| State | Description | PM Access | Ops Access |
+|-------|-------------|-----------|------------|
+| **IN_SETUP** | Ops configuring | ❌ | ✅ Edit |
+| **PENDING_APPROVAL** | Awaiting approver | ❌ | ❌ Read-only |
+| **ACTIVE** | Live practice | ✅ | ❌ View only |
+| **LOCKED_FOR_CHANGES** | Ops modifying | ❌ | ✅ Edit |
+| **PENDING_RE_APPROVAL** | Awaiting re-approval | ❌ | ❌ Read-only |
 
 ---
 
-## Validation System
+## Edge Cases & Solutions
 
-### Overview
+### 1. Default Change with Existing Overrides
 
-The validation system prevents creation of overrides that match practice defaults. It operates at multiple checkpoints:
+**Issue**: What happens when PM changes default but users have overrides?
 
-1. **AddOverrideModal** - Validates before save, shows inline error
-2. **Inline Value Changes** - Validates during user interaction, shows browser alert
-3. **Inline Lock Changes** - Validates during user interaction, shows browser alert
+**Solution**: Users with overrides are **unaffected**. Only users without overrides see the new default.
 
-### Validation Functions
-
-#### `doesOverrideMatchDefault(userId, moduleId, settingId, newValue, newLockState, newDefaultService)`
-
-**Location**: Lines 212-234
-
-**Purpose**: Checks if a potential override would match the practice defaults
-
-**Parameters**:
-- `userId` - User ID to check
-- `moduleId` - Module identifier
-- `settingId` - Setting identifier
-- `newValue` - Proposed override value (undefined to use current)
-- `newLockState` - Proposed lock state (undefined to use current)
-- `newDefaultService` - For service-settings-combined only
-
-**Returns**: `boolean` - True if override matches defaults
-
-**Algorithm**:
-```javascript
-1. Get setting configuration
-2. Get current override (if exists)
-3. Calculate effective value (new || current || default)
-4. Calculate effective lock state (new || current || default)
-5. Compare effective value with default (using valuesAreEqual)
-6. Compare effective lock state with default
-7. For service-settings-combined:
-   a. Calculate effective default service
-   b. Compare with default service
-   c. Return true only if ALL THREE match
-8. For other types:
-   a. Return true only if BOTH value and lock match
+**Example:**
 ```
+Practice Default: Timezone = "Eastern"
+Dr. Smith Override: "Pacific"
+Dr. Jones: No override
 
-### Helper Functions
-
-#### `valuesAreEqual(value1, value2)`
-
-**Location**: `src/utils/validationHelpers.js`
-
-**Purpose**: Compare two values, handling arrays properly
-
-**Implementation**:
-```javascript
-- If both are arrays: Sort and JSON stringify for comparison
-- Otherwise: Use strict equality (===)
-```
-
-#### `formatLockStateDisplay(lockState)`
-
-**Location**: `src/utils/validationHelpers.js`
-
-**Purpose**: Convert lock state to user-friendly string
-
-**Mapping**:
-- `unlocked` → "Unlocked"
-- `locked-visible` → "Locked (Visible)"
-- `locked-hidden` → "Locked (Hidden)"
-
-#### `formatValueDisplay(value)`
-
-**Location**: `src/utils/validationHelpers.js`
-
-**Purpose**: Format values for display
-
-**Implementation**:
-- Arrays: Join with ", "
-- Primitives: Convert to string
-
-#### `getMatchingOverrideAlertMessage(value, lockState)`
-
-**Location**: `src/utils/validationHelpers.js`
-
-**Purpose**: Generate consistent error messages
-
-**Returns**: Multi-line string with formatted error details
-
----
-
-## Override Management
-
-### Creating Overrides
-
-**Flow**:
-```
-1. User opens AddOverrideModal
-2. User selects target user
-3. User sets override value and lock state
-4. User clicks "Add Override"
-5. System validates (doesOverrideMatchDefault)
-6. If valid: Save override
-7. If invalid: Show inline error, block save
-```
-
-**Code Location**: Lines 1308-1832 (AddOverrideModal)
-
-### Detecting Redundant Overrides
-
-#### `detectRedundantOverrides(moduleId, settingId, newDefaultValue, settingType, isLockStateChange)`
-
-**Location**: Lines 114-156
-
-**Purpose**: Find overrides that match new defaults when practice defaults change
-
-**Algorithm**:
-```javascript
-1. Get setting configuration
-2. Iterate through all user overrides for this setting
-3. For each override:
-   a. Calculate new default value/lock state
-   b. Get override's current value/lock state
-   c. Use valuesAreEqual to compare value
-   d. Compare lock states
-   e. If BOTH match: Add to redundant list
-4. Return list of redundant overrides with user details
-```
-
-**Returns**: Array of objects:
-```javascript
-[{
-  userId: string,
-  userName: string,
-  value: any,
-  lockState: string
-}]
-```
-
-### Removing Overrides
-
-#### `removeMultipleOverrides(overridesToRemove, moduleId, settingId)`
-
-**Location**: Lines 168-179
-
-**Purpose**: Remove multiple overrides at once (used after cleanup confirmation)
-
-**Implementation**:
-```javascript
-1. Clone userSettingsOverrides state
-2. For each override in list:
-   a. Build composite key: ${userId}-${moduleId}-${settingId}
-   b. Delete entry from cloned state
-3. Update state with cleaned object
-```
-
-#### `removeUserSetting(userId, moduleId, settingId)`
-
-**Location**: Lines 97-110
-
-**Purpose**: Remove a single user override
-
-**Implementation**:
-```javascript
-1. Build composite key
-2. Clone userSettingsOverrides
-3. Delete entry
-4. Update state
-```
-
-### Cleanup Workflow
-
-```
-1. PM changes practice default value/lock state
-   ↓
-2. updateSettingState() is called
-   ↓
-3. detectRedundantOverrides() finds matches
-   ↓
-4. If matches found:
-   a. Show OverrideCleanupModal
-   b. List affected users
-   c. Wait for confirmation
-   ↓
-5. On confirm:
-   a. removeMultipleOverrides()
-   b. Update practice default
-   c. Close modal
-   ↓
-6. On cancel:
-   a. Don't change anything
-   b. Close modal
+PM changes default to "Central":
+- Dr. Smith: Still sees "Pacific" (override unchanged)
+- Dr. Jones: Now sees "Central" (uses new default)
 ```
 
 ---
 
-## API Reference
+### 2. Lock State Change on Active Practice
 
-### Core Functions
+**Issue**: Ops changes lock state while practice is active and PM is using it.
 
-#### `setUserSetting(userId, moduleId, settingId, property, value)`
+**Solution**: PM view updates immediately. Setting becomes locked/unlocked in real-time (shared context).
 
-**Purpose**: Create or update a user override
-
-**Parameters**:
-- `userId` - Target user ID
-- `moduleId` - Module identifier
-- `settingId` - Setting identifier
-- `property` - 'value', 'lockState', or 'defaultService'
-- `value` - New value for the property
-
-**Side Effects**: Updates `userSettingsOverrides` state
-
----
-
-#### `getUserSetting(userId, moduleId, settingId)`
-
-**Purpose**: Retrieve a user's override for a specific setting
-
-**Parameters**:
-- `userId` - User ID
-- `moduleId` - Module identifier
-- `settingId` - Setting identifier
-
-**Returns**: Override object or undefined
-
----
-
-#### `getSettingOverrides(moduleId, settingId)`
-
-**Purpose**: Get all user overrides for a specific setting
-
-**Parameters**:
-- `moduleId` - Module identifier
-- `settingId` - Setting identifier
-
-**Returns**: Array of override objects with user details
-
----
-
-#### `updateSettingState(moduleId, settingId, property, value)`
-
-**Purpose**: Update practice-wide default value or lock state
-
-**Parameters**:
-- `moduleId` - Module identifier
-- `settingId` - Setting identifier
-- `property` - 'default' or 'lockState'
-- `value` - New value
-
-**Side Effects**:
-- May trigger override cleanup detection
-- May show OverrideCleanupModal
-- Updates `moduleSettings` state
-
----
-
-## Testing Guide
-
-### Manual Testing Checklist
-
-#### Override Creation Validation
-
-- [ ] Try creating override with same value and lock state as default → Should block with error
-- [ ] Try creating override with different value, same lock → Should allow
-- [ ] Try creating override with same value, different lock → Should allow
-- [ ] Try creating override with different value and lock → Should allow
-- [ ] For service-settings-combined: Verify all three components checked
-
-#### Override Cleanup
-
-- [ ] Change default value → Should detect matching overrides
-- [ ] Change lock state → Should detect matching overrides
-- [ ] Confirm cleanup → Overrides should be removed
-- [ ] Cancel cleanup → Nothing should change
-
-#### Inline Error Messages
-
-- [ ] Error appears in modal when validation fails
-- [ ] Error clears when user changes any input
-- [ ] Error clears when modal closes
-- [ ] Error message is readable and informative
-
-### Test Scenarios
-
-#### Scenario 1: Simple Override Creation
+**Example:**
 ```
-Setup:
-- Practice default: {value: "They", lockState: "unlocked"}
+Practice is ACTIVE, PM viewing settings
+Ops changes "Timezone" lock state: unlocked → locked-visible
 
-Test:
-- Select user
-- Set value: "They"
-- Set lock: "unlocked"
-- Click "Add Override"
-
-Expected: Error message shown, save blocked
-```
-
-#### Scenario 2: Partial Match (Value)
-```
-Setup:
-- Practice default: {value: "They", lockState: "unlocked"}
-
-Test:
-- Select user
-- Set value: "They"
-- Set lock: "locked-visible"
-- Click "Add Override"
-
-Expected: Override created successfully
-```
-
-#### Scenario 3: Default Change Cleanup
-```
-Setup:
-- Practice default: {value: "They", lockState: "unlocked"}
-- User A override: {value: "He", lockState: "unlocked"}
-- User B override: {value: "They", lockState: "locked-visible"}
-
-Test:
-- Change practice default value to "He"
-
-Expected:
-- Modal shows User A will be affected
-- After confirmation, User A override removed
-- User B override remains
-```
-
-#### Scenario 4: Service Settings Combined
-```
-Setup:
-- Default: {enabledServices: ["Outpatient"], defaultService: "Outpatient", lockState: "unlocked"}
-
-Test:
-- Select user
-- Set enabled: ["Outpatient"]
-- Set default: "Outpatient"
-- Set lock: "unlocked"
-
-Expected: Error, all three match default
+PM view:
+- Timezone dropdown immediately becomes disabled
+- PM can see value but cannot change it
 ```
 
 ---
 
-## Common Issues and Solutions
+### 3. Service Setting Override Behavior
 
-### Issue: Override Not Being Blocked
+**Issue**: Service default changes, what about individual service overrides?
 
-**Symptom**: User can create override matching defaults
+**Solution**: Individual service overrides remain unchanged.
 
-**Possible Causes**:
-1. Validation not called before save
-2. Array comparison not working correctly
-3. Service-settings-combined missing defaultService check
+**Example:**
+```
+E/M Category Default: 15 min
+Individual Service Overrides:
+- 99203: 30 min (override)
+- 99204: 20 min (override)
+- 99205: uses default (15 min)
+
+PM changes category default to 20 min:
+- 99203: 30 min (unchanged - has override)
+- 99204: 20 min (unchanged - has override)
+- 99205: 20 min (changed - uses new default)
+```
+
+---
+
+### 4. User Deletion with Overrides
+
+**Issue**: User is deleted but has overrides in settings.
+
+**Solution**: All user overrides are deleted along with the user.
+
+**Implementation**: When `removeUser(userId)` is called, cleanup all entries in `userLockStates` for that userId.
+
+---
+
+### 5. Practice Locked During PM Session
+
+**Issue**: PM is actively using practice when Ops locks it for changes.
 
 **Solution**:
-- Check `doesOverrideMatchDefault` is called before `setUserSetting`
-- Verify `valuesAreEqual` handles arrays with `.sort()`
-- For service-settings-combined, ensure `newDefaultService` parameter passed
+1. PM receives notification (modal/alert)
+2. PM access blocked immediately
+3. PM can view read-only until lock is released
+4. After Ops submits changes and gets approval, PM access restored
 
 ---
 
-### Issue: Cleanup Not Detecting Overrides
+### 6. Dependent Settings
 
-**Symptom**: Modal doesn't show when changing defaults
+**Issue**: Setting B depends on Setting A. What happens to overrides when A changes?
 
-**Possible Causes**:
-1. `detectRedundantOverrides` not called
-2. `isLockStateChange` parameter incorrect
-3. Comparison logic error
+**Example:**
+- Setting A: "Send Note on Email" (parent)
+- Setting B: "Send Transcript in Email" (depends on A)
+- If A is disabled, what happens to user overrides of B?
 
-**Solution**:
-- Verify `updateSettingState` calls `detectRedundantOverrides`
-- Check `isLockStateChange` flag is set correctly
-- Debug comparison logic with console.logs
+**Current Solution**: Overrides of B remain in storage but are effectively disabled when A is off.
+
+**Future Enhancement**: Consider cascade deletion or warning modal.
 
 ---
 
-### Issue: Error Message Not Clearing
+### 7. Override Creation Validation
 
-**Symptom**: Validation error persists after user changes input
+**Issue**: PM tries to create override identical to practice default.
 
-**Possible Causes**:
-1. useEffect dependencies missing
-2. State not updating
-3. Effect condition wrong
+**Solution**: System prevents creation, shows error.
 
-**Solution**:
-- Check useEffect dependencies include all relevant state
-- Verify `setValidationError('')` is called
-- Ensure `if (validationError)` condition works correctly
+**Example:**
+```
+Practice Default: {value: "They", lockState: "unlocked"}
+
+PM tries to create override:
+User: Dr. Smith
+Value: "They"
+Lock: "unlocked"
+
+Result: ❌ BLOCKED
+Error: "Cannot create override matching practice default"
+```
+
+---
+
+### 8. Multiselect Array Comparison
+
+**Issue**: Arrays must be compared correctly (order-independent).
+
+**Solution**: Sort arrays before comparison.
+
+**Implementation:**
+```javascript
+function arraysEqual(arr1, arr2) {
+  return JSON.stringify(arr1.sort()) === JSON.stringify(arr2.sort());
+}
+```
+
+**Example:**
+```
+["Inpatient", "Outpatient"] === ["Outpatient", "Inpatient"]  // true
+```
+
+---
+
+## Code Organization
+
+### File Structure
+
+```
+src/
+├── contexts/
+│   └── SettingsContext.jsx        # Single source of truth
+│
+├── views/
+│   ├── PracticeSettingsDashboard.jsx   # PM main dashboard (~3000 lines)
+│   ├── OpsDashboard.jsx                # Ops practice list
+│   └── OpsSettingsView.jsx             # Ops settings config
+│
+├── components/
+│   └── (reusable UI components)
+│
+└── utils/
+    └── (helper functions)
+```
+
+### Key Functions
+
+**SettingsContext:**
+- `updateSettingDefault(moduleId, settingId, value)` - Update practice default
+- `updateSettingLockState(moduleId, settingId, userId, value)` - Update user override
+- `getUserSetting(moduleId, settingId, userId)` - Get resolved setting value
+- `getFilteredSettingsForPM(moduleId)` - Get PM-accessible settings
+
+**Access Control:**
+- Settings with `opsLockState === 'locked-hidden'` filtered out for PM
+- Settings with `opsLockState === 'locked-visible'` shown as disabled for PM
 
 ---
 
 ## Performance Considerations
 
-### State Updates
+### Current Scale
+- 45+ settings across 6 modules
+- ~20 users per practice
+- 10-50 practices in Ops dashboard
 
-- Override storage uses composite keys for O(1) lookup
-- `detectRedundantOverrides` iterates all overrides: O(n) where n = total overrides
-- Validation checks are O(1) for single override
+### Optimizations
+1. **Filtered Loading**: PM only loads accessible settings
+2. **Context Memoization**: Prevent unnecessary re-renders
+3. **Local UI State**: Modals, dropdowns use local state
+4. **Composite Keys**: O(1) override lookup using `userId-moduleId-settingId`
 
-### Optimization Opportunities
+### Future Optimizations
+- Virtual scrolling for large lists
+- Lazy loading of settings modules
+- IndexedDB for client-side caching
+- WebSocket for real-time multi-user sync
 
-1. **Memoization**: Use `useMemo` for expensive calculations
-2. **Callback Optimization**: Use `useCallback` for event handlers
-3. **Component Splitting**: Extract large components to reduce re-renders
-4. **Virtual Scrolling**: For large lists of settings/users
+---
+
+## API Integration (Future)
+
+### Required Endpoints
+
+**Settings Management:**
+```
+GET    /api/practices/:id/settings           # Load all settings
+PATCH  /api/practices/:id/settings/:settingId # Update setting
+POST   /api/practices/:id/overrides          # Create override
+DELETE /api/practices/:id/overrides/:overrideId # Delete override
+```
+
+**Practice Management:**
+```
+GET    /api/practices                 # List all practices (Ops)
+POST   /api/practices                 # Create practice
+PATCH  /api/practices/:id/state       # Update practice state
+POST   /api/practices/:id/approve     # Approve practice (Approver)
+```
+
+**User Management:**
+```
+GET    /api/practices/:id/users       # List practice users
+POST   /api/practices/:id/users       # Add user
+DELETE /api/practices/:id/users/:userId # Remove user
+```
+
+---
+
+## Testing
+
+### Unit Test Coverage Needed
+
+**Settings Context:**
+- Override resolution logic
+- Filter logic for PM view
+- State update methods
+
+**Override System:**
+- Priority hierarchy (override > default)
+- Array comparison logic
+- Override creation validation
+
+**Access Control:**
+- Lock state filtering
+- PM visibility rules
+
+### Integration Tests
+
+**PM-Ops Sync:**
+- Changes in PM reflected in Ops
+- Changes in Ops reflected in PM
+- Real-time updates via shared context
+
+**Approval Workflow:**
+- State transitions
+- PM access blocking/unblocking
+- Approval/rejection flow
+
+**See [TESTING_GUIDE.md](TESTING_GUIDE.md) for test procedures.**
 
 ---
 
 ## Security Considerations
 
-### Data Validation
+### Current (Frontend Only)
+- Lock states enforce UI-level access control
+- PM cannot see hidden settings (filtered)
+- PM cannot edit locked settings (UI disabled)
 
-- All user input should be validated before storage
-- Lock states restrict editing capabilities
-- Override validation prevents data inconsistency
+### Production Requirements
+- **Backend Validation**: Don't trust frontend
+- **Role-based Auth**: Verify Ops/PM/Approver roles
+- **Audit Trail**: Log all changes with user/timestamp
+- **Rate Limiting**: Prevent abuse
+- **Input Sanitization**: Validate all user input
 
-### Access Control
+---
 
-- Lock states: `locked-hidden` prevents viewing/editing
-- Lock states: `locked-visible` allows viewing, prevents editing
-- Lock states: `unlocked` allows full access
+## Known Limitations
+
+1. **Large Component File**: PracticeSettingsDashboard.jsx is ~3000 lines
+   - **Solution**: Extract modal components, setting renderers
+
+2. **No TypeScript**: JavaScript only, no compile-time type checking
+   - **Solution**: Migrate to TypeScript
+
+3. **No Automated Tests**: No unit/integration tests
+   - **Solution**: Add Jest + React Testing Library
+
+4. **In-Memory State**: Lost on refresh
+   - **Solution**: Connect to backend API
+
+5. **No Undo/Redo**: Cannot undo changes
+   - **Solution**: Implement command pattern
+
+---
+
+## Development Guidelines
+
+### Adding New Settings
+
+1. Add setting definition to `SettingsContext.jsx`
+2. Setting automatically appears in both PM and Ops views
+3. No additional code needed (uses shared rendering logic)
+
+### Adding New Setting Type
+
+1. Add type definition in context
+2. Add rendering logic in `PracticeSettingsDashboard.jsx`
+3. Add rendering logic in `OpsSettingsView.jsx`
+4. Update override handling if needed
+
+### Modifying Access Control
+
+1. All changes go through `opsLockState` property
+2. PM view automatically filters based on lock state
+3. No separate access control system needed
 
 ---
 
 ## Future Enhancements
 
-### Planned Features
+### Phase 1: Code Quality
+- Extract large components
+- Add TypeScript
+- Add unit tests
+- Improve error handling
 
-1. **Bulk Operations**: Apply override to multiple users at once
-2. **Override Templates**: Save common override configurations
-3. **Audit Trail**: Track who changed what and when
-4. **Import/Export**: Bulk import/export of settings
-5. **Dependency Management**: Better handling of dependent settings
-6. **Search/Filter**: Search settings and overrides
-7. **Undo/Redo**: Support undo for changes
+### Phase 2: Features
+- Bulk operations (multi-user overrides)
+- Override templates
+- Search and filter
+- Undo/redo support
+- Practice templates
 
-### Technical Debt
-
-1. **Component Extraction**: Split PracticeSettingsDashboard into smaller components
-2. **Type Safety**: Add TypeScript for better type checking
-3. **Testing**: Add unit and integration tests
-4. **Error Handling**: More robust error handling and user feedback
-5. **API Integration**: Connect to backend API for persistence
+### Phase 3: Enterprise
+- Backend API integration
+- Audit trail and history
+- Advanced role permissions
+- Import/export functionality
+- WebSocket real-time sync
 
 ---
 
-*Last Updated: November 24, 2025*
-*Version: 2.0*
+**Last Updated:** November 26, 2025
+**Version:** 2.0
