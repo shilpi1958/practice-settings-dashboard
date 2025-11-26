@@ -144,11 +144,15 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 - **Secondary Accounts**: Support staff with configurable permissions
 
 **Permissions (configurable per user):**
-- View/Edit Appointments
-- View/Edit Patient Records
-- View/Edit Reports
-- Manage Billing
-- Edit Settings (limited)
+- **Create Consults**: Can create consult cards
+- **Generate Notes**: Can generate notes (requires Create Consults)
+- **Edit Generated Notes**: Can edit generated notes (requires Generate Notes)
+- **Push to EHR**: Can push notes to EHR (requires both Generate and Edit Notes)
+
+**Permission Dependencies:**
+- Permissions have hierarchical dependencies
+- Disabling a parent permission auto-disables dependent permissions
+- Example: Disabling "Generate Notes" also disables "Edit Notes" and "Push to EHR"
 
 ---
 
@@ -174,9 +178,21 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 - Rejection returns practice to IN_SETUP
 
 ### 3.4 Service Settings
-- Apply to entire service categories (e.g., all E/M services)
-- Individual services can have overrides
-- Service default changes don't affect overridden services
+
+**Service-Settings-Combined Type:**
+- Special setting type combining enabled services + default service selection
+- Controls which services are enabled for the practice
+- Sets which service is selected by default
+
+**Structure:**
+- **Enabled Services**: List of services available (multiselect)
+- **Default Service**: The pre-selected service from enabled list
+- **Lock State**: Access control like other settings
+
+**Behavior:**
+- Default service must be one of the enabled services
+- If enabled services change, default service is validated
+- User overrides can customize both enabled services AND default service for specific users
 
 ---
 
@@ -214,6 +230,19 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
   id, name, type, options, default,
   opsLockState, // 'unlocked', 'locked-visible', 'locked-hidden'
   userOverrides: [{ userId, value }]
+}
+```
+
+**User Object:**
+```javascript
+{
+  id, name, email, role, // 'Doctor' or 'Secondary Account'
+  permissions: {
+    createConsults: boolean,      // Can create consult cards
+    canGenerateNotes: boolean,    // Can generate notes
+    editGeneratedNotes: boolean,  // Can edit generated notes
+    pushToEHR: boolean           // Can push notes to EHR
+  }
 }
 ```
 
@@ -264,8 +293,8 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 - **Solution**: PM view updates immediately, setting becomes locked/unlocked
 
 ### 6.3 Service Setting Override Behavior
-- **Issue**: Service default changes, what about individual overrides?
-- **Solution**: Individual service overrides remain unchanged
+- **Issue**: Service-settings-combined default changes (enabled services or default service)
+- **Solution**: User overrides with custom service configurations remain unchanged
 
 ### 6.4 User Deletion with Overrides
 - **Issue**: User deleted but has overrides
