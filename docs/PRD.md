@@ -1,7 +1,7 @@
 # Product Requirements Document: Practice Settings Dashboard
 
-**Version:** 2.0
-**Last Updated:** November 26, 2025
+**Version:** 2.1
+**Last Updated:** November 28, 2025
 **Status:** Active Development
 
 ---
@@ -42,6 +42,7 @@ A dual-role healthcare settings management system that allows:
 - Manage users (doctors, staff)
 - Create user-specific overrides
 - Control user permissions
+- Control what doctors can see/edit (lock/hide settings for individual users)
 
 ### 2.2 Single Source of Truth
 
@@ -67,24 +68,47 @@ A dual-role healthcare settings management system that allows:
 - Order list (drag-and-drop)
 - Custom integrations (Google, Zoom)
 
-### 2.4 Access Control System
+### 2.4 Two-Level Access Control System
 
-**Three Access Levels (Ops-controlled):**
+**Access Levels (Organizational Hierarchy):**
+- **Ops** (Operations) → Top level
+- **PM** (Practice Manager) → Middle level
+- **Doctors/Users** → Bottom level
 
-**Unlocked (View & Edit):**
-- PM can see and modify
-- Default access level
-- For practice-customizable settings
+**Lock States (Control Visibility and Editability):**
+- **Unlocked**: Can view AND edit
+- **Locked-Visible**: Can view but NOT edit (read-only)
+- **Locked-Hidden**: Cannot see at all (invisible)
 
-**Locked (View Only):**
-- PM can see but not modify
-- For organization-wide standards
-- Setting appears disabled in PM view
+**Two-Level Lock System:**
 
-**Hidden (Locked-Hidden):**
-- Completely invisible to PM
-- For sensitive/technical configurations
-- Managed entirely by Operations
+Every setting has **TWO** independent lock state fields:
+
+1. **opsLockState** (Ops → PM Access Control):
+   - Controls what PM can see and edit
+   - Set by Operations team
+   - Options: `unlocked`, `locked-visible`, `locked-hidden`
+
+2. **pmLockState** (PM → Doctor Access Control):
+   - Controls what individual doctors can see and edit
+   - Set by Practice Manager
+   - Only available if Ops has set `opsLockState: 'unlocked'`
+   - Options: `unlocked`, `locked-visible`, `locked-hidden`
+
+**Example Scenarios:**
+
+| opsLockState | pmLockState | PM Can | Doctor Can |
+|-------------|-------------|---------|------------|
+| unlocked | unlocked | Edit | Edit |
+| unlocked | locked-visible | Edit | View only |
+| unlocked | locked-hidden | Edit | Not see |
+| locked-visible | * | View only | N/A (PM can't control) |
+| locked-hidden | * | Not see | Not see |
+
+**Cascading Rules:**
+- If Ops locks/hides a setting, PM cannot change it or control doctor access
+- PM can only set `pmLockState` for settings where `opsLockState: 'unlocked'`
+- Doctor-level overrides respect the `pmLockState` set by PM
 
 ### 2.5 User Override System
 
@@ -93,16 +117,22 @@ A dual-role healthcare settings management system that allows:
 - PM creates overrides for individual users
 - Overrides are independent of default changes
 - Changing default does NOT affect users with overrides
+- Each override can have its own `pmLockState` (PM controls doctor access)
 
 **Example:**
 ```
-Default Timezone: Eastern
-Dr. Smith Override: Pacific
+Default Timezone: Eastern (pmLockState: unlocked)
+Dr. Smith Override: Pacific (pmLockState: locked-visible)
 
 If default changes to Central:
-- Dr. Smith: Pacific (unchanged)
-- Other users: Central (new default)
+- Dr. Smith: Pacific (unchanged, can view but not edit)
+- Other users: Central (new default, can edit)
 ```
+
+**Override Lock States:**
+- PM can set individual lock states for each user override
+- Example: Dr. Smith's timezone can be locked while Dr. Jones's timezone is unlocked
+- This allows fine-grained control over individual doctor settings
 
 ### 2.6 Practice Workflow States
 
@@ -158,17 +188,27 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 
 ## 3. Business Rules
 
-### 3.1 Access Control
-- Locked settings cannot be modified by PM
-- Hidden settings are invisible to PM
-- Ops can change access levels anytime
-- PM sees only unlocked + locked-visible settings
+### 3.1 Two-Level Access Control
+**Ops-Level Control (opsLockState):**
+- `locked-visible` settings cannot be modified by PM (view-only)
+- `locked-hidden` settings are invisible to PM
+- Ops can change `opsLockState` anytime
+- PM sees only settings with `opsLockState: unlocked` or `locked-visible`
+
+**PM-Level Control (pmLockState):**
+- PM can only set `pmLockState` for settings where `opsLockState: unlocked`
+- `locked-visible` settings cannot be modified by doctors (view-only)
+- `locked-hidden` settings are invisible to doctors
+- PM can change `pmLockState` anytime for unlocked settings
+- Doctors see only settings where PM has not hidden them
 
 ### 3.2 Override Behavior
 - Overrides take precedence over defaults
 - Default changes don't affect overridden users
 - Deleting override reverts user to default
 - Each user can have one override per setting
+- Each override has its own `pmLockState` independent of the default setting's lock state
+- Changing default's `pmLockState` does NOT affect existing overrides' lock states
 
 ### 3.3 Approval Workflow
 - Initial setups require approval before PM access
@@ -187,12 +227,14 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 **Structure:**
 - **Enabled Services**: List of services available (multiselect)
 - **Default Service**: The pre-selected service from enabled list
-- **Lock State**: Access control like other settings
+- **opsLockState**: Ops controls PM access
+- **pmLockState**: PM controls doctor access
 
 **Behavior:**
 - Default service must be one of the enabled services
 - If enabled services change, default service is validated
 - User overrides can customize both enabled services AND default service for specific users
+- Lock states work the same as other settings (two-level system)
 
 ---
 
@@ -228,8 +270,9 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 ```javascript
 {
   id, name, type, options, default,
-  opsLockState, // 'unlocked', 'locked-visible', 'locked-hidden'
-  userOverrides: [{ userId, value }]
+  opsLockState, // 'unlocked', 'locked-visible', 'locked-hidden' (Ops → PM)
+  pmLockState,  // 'unlocked', 'locked-visible', 'locked-hidden' (PM → Doctor)
+  userOverrides: [{ userId, value, pmLockState }]
 }
 ```
 
@@ -270,8 +313,10 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 2. Click "User Overrides"
 3. Select user
 4. Set custom value
-5. Save override
-6. User now uses override instead of default
+5. (Optional) Set lock state for this user's override
+6. Save override
+7. User now uses override instead of default
+8. User sees override with the specified lock state
 
 ### 5.4 PM: Change Default
 1. Navigate to setting
@@ -289,8 +334,9 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 - **Solution**: Users with overrides keep their values, unaffected by default change
 
 ### 6.2 Lock State Change on Active Practice
-- **Issue**: Ops changes lock state while practice is active
-- **Solution**: PM view updates immediately, setting becomes locked/unlocked
+- **Issue**: Ops changes `opsLockState` while practice is active
+- **Solution**: PM view updates immediately, setting becomes locked/unlocked for PM
+- **Note**: PM's `pmLockState` settings for doctors remain unchanged unless PM modifies them
 
 ### 6.3 Service Setting Override Behavior
 - **Issue**: Service-settings-combined default changes (enabled services or default service)
@@ -303,6 +349,11 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 ### 6.5 Practice Locked During PM Session
 - **Issue**: PM is using practice when Ops locks it
 - **Solution**: PM receives notification, access blocked immediately
+
+### 6.6 PM Lock State Change with Existing Doctor Overrides
+- **Issue**: PM changes default `pmLockState` but doctors have overrides with different lock states
+- **Solution**: Each override maintains its own `pmLockState` independent of the default's lock state
+- **Example**: Default has `pmLockState: unlocked`, PM changes to `locked-visible`. Dr. Smith's override remains with its original `pmLockState`
 
 ---
 
@@ -334,9 +385,13 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 
 - **PM**: Practice Manager
 - **Ops**: Operations team member
+- **Access Level**: Organizational hierarchy (Ops → PM → Doctors)
+- **Lock State**: Control mechanism for visibility and editability (unlocked/locked-visible/locked-hidden)
+- **opsLockState**: Lock state controlling PM's access to a setting (set by Ops)
+- **pmLockState**: Lock state controlling doctor's access to a setting (set by PM)
 - **Override**: User-specific setting value
 - **Default**: Practice-wide setting value
-- **Lock State**: Access level (unlocked/locked/hidden)
+- **Cascading Lock**: When Ops locks a setting, PM cannot control doctor access to it
 - **DAU**: Daily Active Users
 - **EHR**: Electronic Health Record
 - **E/M**: Evaluation and Management codes
@@ -344,5 +399,18 @@ ACTIVE → LOCKED_FOR_CHANGES → PENDING_RE_APPROVAL → ACTIVE
 ---
 
 **Document Status:** Active
-**Last Review:** November 26, 2025
+**Last Review:** November 28, 2025
 **Next Review:** December 2025
+
+---
+
+## Changelog
+
+### Version 2.1 (November 28, 2025)
+- **Major Update**: Implemented two-level lock system
+- Clarified terminology: "Access Levels" (organizational hierarchy) vs "Lock States" (control mechanism)
+- Added `opsLockState` (Ops → PM control) and `pmLockState` (PM → Doctor control)
+- Updated all sections to reflect two-level system
+- Added cascading lock behavior documentation
+- Added edge case for PM lock state changes with existing overrides
+- Updated data structures to include both lock state fields

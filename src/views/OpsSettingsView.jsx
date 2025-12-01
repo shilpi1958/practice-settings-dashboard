@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSettings } from '../contexts/SettingsContext';
 import { Eye, Lock, EyeOff, Users, Archive, X } from 'lucide-react';
+import OpsUserManagement from './OpsUserManagement';
 
 const OpsSettingsView = ({ canEdit = true }) => {
   const {
@@ -757,21 +758,9 @@ const OpsSettingsView = ({ canEdit = true }) => {
     </div>
   );
 
-  // User Management View Component
+  // User Management View Component - Now uses the full component
   const UserManagementView = () => (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">User Management</h1>
-        <p className="text-gray-600">Manage practice users and their permissions</p>
-      </div>
-      <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-200">
-        <div className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
-          <p className="text-sm text-blue-800">
-            User Management functionality will be integrated here. Ops has same access as PM.
-          </p>
-        </div>
-      </div>
-    </div>
+    <OpsUserManagement onBack={() => setActiveView('settings')} />
   );
 
   // Retrieve Consults View Component
@@ -794,20 +783,26 @@ const OpsSettingsView = ({ canEdit = true }) => {
   // Main Component Return - No wrapper, just content
   return (
     <>
-      {/* Main Layout - Full Width */}
-      <div className="flex w-full">
-        <LeftNavigation />
-        {activeView === 'settings' ? (
-          <SettingsView />
-        ) : activeView === 'retrieve-consults' ? (
-          <RetrieveConsultsView />
-        ) : (
+      {activeView === 'users' ? (
+        // User Management has its own layout with left nav
+        <>
           <UserManagementView />
-        )}
-      </div>
-
-      {/* Add Override Modal */}
-      <AddOverrideModal />
+          <AddOverrideModal />
+        </>
+      ) : (
+        // Settings and Retrieve Consults use the standard layout
+        <>
+          <div className="flex w-full">
+            <LeftNavigation />
+            {activeView === 'settings' ? (
+              <SettingsView />
+            ) : (
+              <RetrieveConsultsView />
+            )}
+          </div>
+          <AddOverrideModal />
+        </>
+      )}
     </>
   );
 };

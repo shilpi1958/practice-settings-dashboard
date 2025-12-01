@@ -12,8 +12,8 @@ const settingsModules = {
         type: 'dropdown',
         options: ['He', 'She', 'They'],
         default: 'He', // TEST: Changed by Ops for Test Practice
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: ''
       },
       {
@@ -22,8 +22,8 @@ const settingsModules = {
         type: 'dropdown',
         options: ['As Entered', 'Infer from Audio', '"The Patient"'],
         default: 'As Entered',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'As Entered': 'AI will use the entered patient name',
           'Infer from Audio': 'AI will infer the patient name from the audio',
@@ -36,8 +36,8 @@ const settingsModules = {
         type: 'dropdown',
         options: ['First Visit', 'Follow up'],
         default: 'Follow up',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: ''
       },
       {
@@ -46,8 +46,8 @@ const settingsModules = {
         type: 'dropdown',
         options: ['Section View', 'Full Note View'],
         default: 'Full Note View',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'Section View': 'By default, notes will open in Section View, each section in its own text box',
           'Full Note View': 'By default, notes will open in Full Note View, everything in a single text box'
@@ -59,8 +59,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'False',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': 'A new section "Verbatim Dictation" will be inserted in the note',
           'False': 'Enable to insert a new section "Verbatim Dictation" to capture all dictation'
@@ -72,8 +72,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'True',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': '',
           'False': 'Enable to hide empty sections in your notes'
@@ -96,8 +96,8 @@ const settingsModules = {
           'Pacific (America/Los Angeles)'
         ],
         default: 'Pacific (America/Los Angeles)', // TEST: Changed by Ops for Test Practice
-        lockState: 'unlocked',
-        opsLockState: 'locked-visible', // TEST: Set to "View Only" for PM
+        opsLockState: 'locked-visible', // Ops → PM access control (TEST: PM can only view)
+        pmLockState: 'unlocked', // PM → Doctor access control (not available since Ops locked it)
         subtext: '',
         required: true
       },
@@ -107,8 +107,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'True', // TEST: Changed by Ops for Test Practice
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': 'You will receive an OTP on email for every login in addition to your access code',
           'False': 'Enable to receive an OTP on email for every login in addition to your access code'
@@ -120,8 +120,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'False',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': '',
           'False': 'Enable only if your email complies with Privacy and Data Protection laws'
@@ -134,8 +134,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'False',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: '',
         dependency: 22
       },
@@ -145,8 +145,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'False',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': 'Recording consent disclaimer will play every time a new consult is started',
           'False': 'Enable to play a recording consent disclaimer before every consult'
@@ -164,8 +164,8 @@ const settingsModules = {
           'Never'
         ],
         default: '1 month',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: ''
       }
     ]
@@ -181,8 +181,8 @@ const settingsModules = {
         options: ['Outpatient', 'Inpatient', 'Emergency Services', 'Home Services', 'Nursing Facilities'],
         default: ['Outpatient'], // enabled services
         defaultService: 'Outpatient', // default service
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Configure which service settings are available and set the default.'
       },
       {
@@ -191,8 +191,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['True', 'False'],
         default: 'False',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtexts: {
           'True': '',
           'False': 'Enable to see Preventive Visit (eg. Annual check up) as a consult option for E/M codes'
@@ -210,8 +210,8 @@ const settingsModules = {
         type: 'range-selector',
         options: ['1 day', '3 days', '7 days', '14 days', '21 days', '30 days', '45 days', '60 days', '90 days'],
         default: '30 days',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'How far in the future should the appointments be pulled from the EHR / PMS / Calendar'
       },
       {
@@ -220,8 +220,8 @@ const settingsModules = {
         type: 'order-list',
         options: ['Today', 'Future', 'Past', 'Day After Tomorrow'],
         default: ['Today', 'Future', 'Past'],
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'In which order should they show up in the "Link Appointment" popup? Drag to reorder'
       },
       {
@@ -235,8 +235,8 @@ const settingsModules = {
           '5:00 PM'
         ],
         default: [],
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Times shown in selected timezone (30min increments). Max 6 times'
       },
       {
@@ -245,8 +245,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['On', 'Off'],
         default: 'Off', // TEST: Changed by Ops for Test Practice
-        lockState: 'unlocked',
-        opsLockState: 'locked-hidden', // TEST: Hidden from PM view
+        opsLockState: 'locked-hidden', // Ops → PM access control (TEST: Hidden from PM)
+        pmLockState: 'unlocked', // PM → Doctor access control (not available since Ops hid it)
         subtext: 'Automatically create consultation cards for appointments'
       },
       {
@@ -255,8 +255,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['Yes', 'No'],
         default: 'Off',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Allow pushing updated notes to EHR more than once'
       },
       {
@@ -265,8 +265,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['On', 'Off'],
         default: 'Off',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Automatically push completed notes to EHR system'
       }
     ]
@@ -281,8 +281,8 @@ const settingsModules = {
         type: 'range-selector',
         options: ['1 day', '3 days', '7 days', '14 days', '21 days', '30 days', '45 days', '60 days', '90 days'],
         default: '30 days',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'How far in the future should the appointments be pulled from the EHR / PMS / Calendar'
       },
       {
@@ -291,8 +291,8 @@ const settingsModules = {
         type: 'order-list',
         options: ['Today', 'Future', 'Past', 'Day After Tomorrow'],
         default: ['Today', 'Future', 'Past'],
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'In which order should they show up in the "Link Appointment" popup? Drag to reorder'
       },
       {
@@ -306,8 +306,8 @@ const settingsModules = {
           '5:00 PM'
         ],
         default: [],
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Times shown in selected timezone (30min increments). Max 6 times'
       },
       {
@@ -316,8 +316,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['On', 'Off'],
         default: 'On',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Automatically create consultation cards for appointments'
       },
       {
@@ -326,8 +326,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['Yes', 'No'],
         default: 'Off',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Allow pushing updated notes to EHR more than once'
       },
       {
@@ -336,8 +336,8 @@ const settingsModules = {
         type: 'toggle',
         options: ['On', 'Off'],
         default: 'Off',
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Automatically push completed notes to EHR system'
       },
       {
@@ -357,8 +357,8 @@ const settingsModules = {
           'Imaging Studies'
         ],
         default: ['Lab Reports', 'Discharge Summary', 'Radiology Reports'],
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Select which document types should be automatically pulled from the EHR'
       }
     ]
@@ -373,8 +373,8 @@ const settingsModules = {
         type: 'google-signin',
         options: [],
         default: false,
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'This option is only visible to users who have signed up for "Google Calendar" as EHR.'
       },
       {
@@ -383,8 +383,8 @@ const settingsModules = {
         type: 'zoom-check',
         options: [],
         default: false,
-        lockState: 'unlocked',
-        opsLockState: 'unlocked',
+        opsLockState: 'unlocked', // Ops → PM access control
+        pmLockState: 'unlocked', // PM → Doctor access control
         subtext: 'Connect Marvix app via Zoom marketplace. Consults via Zoom are not linked to an appointment - new consult is created.'
       }
     ]
@@ -400,14 +400,80 @@ const mockUsers = [
   { id: 'user5', name: 'Robert Lee', type: 'secondary', role: 'Medical Assistant' }
 ];
 
+// Initial users data (all practice users) - Single source of truth for User Management
+const initialUsers = [
+  { id: 1, name: 'Dr. Sarah Johnson', type: 'primary', specialty: 'Cardiology', email: 'sarah.johnson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
+  { id: 2, name: 'Dr. Michael Chen', type: 'primary', specialty: 'Neurology', email: 'michael.chen@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
+  { id: 3, name: 'Dr. Emily Rodriguez', type: 'primary', specialty: 'Pediatrics', email: 'emily.rodriguez@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
+  { id: 4, name: 'Dr. James Wilson', type: 'primary', specialty: 'Orthopedics', email: 'james.wilson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: false, pushToEHR: false } },
+  { id: 5, name: 'Dr. Lisa Anderson', type: 'primary', specialty: 'Dermatology', email: 'lisa.anderson@clinic.com', permissions: { createConsults: true, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false } },
+  { id: 6, name: 'Maria Garcia', type: 'secondary', role: 'Nurse Practitioner', email: 'maria.garcia@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: false, pushToEHR: false } },
+  { id: 7, name: 'David Kim', type: 'secondary', role: 'Physician Assistant', email: 'david.kim@clinic.com', permissions: { createConsults: true, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false } },
+  { id: 8, name: 'Jennifer Martinez', type: 'secondary', role: 'Medical Assistant', email: 'jennifer.martinez@clinic.com', permissions: { createConsults: false, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false } }
+];
+
+// User addition requests - PM requests, Ops approves
+const initialUserRequests = [
+  {
+    id: 'req-001',
+    requestedBy: 'PM-001',
+    requestedByName: 'Practice Manager John',
+    requestedAt: '2025-11-20T10:30:00Z',
+    status: 'pending',
+    userType: 'doctor',
+    isCopiedFrom: null,
+    userData: {
+      name: 'Dr. Robert Taylor',
+      email: 'robert.taylor@clinic.com',
+      specialty: 'Oncology',
+      permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true }
+    }
+  },
+  {
+    id: 'req-002',
+    requestedBy: 'PM-001',
+    requestedByName: 'Practice Manager John',
+    requestedAt: '2025-11-22T14:15:00Z',
+    status: 'pending',
+    userType: 'doctor',
+    isCopiedFrom: { id: 1, name: 'Dr. Sarah Johnson' },
+    userData: {
+      name: 'Dr. Amanda Foster',
+      email: 'amanda.foster@clinic.com',
+      specialty: 'Cardiology',
+      permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true }
+    }
+  },
+  {
+    id: 'req-003',
+    requestedBy: 'PM-001',
+    requestedByName: 'Practice Manager John',
+    requestedAt: '2025-11-24T09:00:00Z',
+    status: 'pending',
+    userType: 'secondary',
+    isCopiedFrom: null,
+    userData: {
+      name: 'Susan Brown',
+      email: 'susan.brown@clinic.com',
+      role: 'Lab Technician',
+      permissions: { createConsults: false, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false }
+    }
+  }
+];
+
+// Deleted consults for retrieve functionality
+const initialDeletedConsults = [];
+
 // Initial mock override data for demonstration
+// These are USER-specific overrides created by PM
+// Each override can have its own lock state (PM controls doctor access)
 const initialUserSettings = {
-  // Dr. Sarah Chen has custom pronoun setting
-  'user1-note-settings-1': { value: 'She', lockState: 'unlocked' },
-  // Dr. Michael Rodriguez has custom timezone with locked state
-  'user2-controls-20': { value: 'Pacific (America/Los Angeles)', lockState: 'locked-visible' },
-  // Dr. Emily Johnson has custom note view setting hidden
-  'user3-note-settings-4': { value: 'Section View', lockState: 'locked-hidden' }
+  // Dr. Sarah Chen has custom pronoun setting (unlocked - can change)
+  'user1-note-settings-1': { value: 'She', pmLockState: 'unlocked' },
+  // Dr. Michael Rodriguez has custom timezone (locked - can only view)
+  'user2-controls-20': { value: 'Pacific (America/Los Angeles)', pmLockState: 'locked-visible' },
+  // Dr. Emily Johnson has custom note view (hidden from this doctor)
+  'user3-note-settings-4': { value: 'Section View', pmLockState: 'locked-hidden' }
 };
 
 // Create context
@@ -420,6 +486,11 @@ export const SettingsProvider = ({ children }) => {
 
   // User-specific settings (PM/Ops creates these for individual users)
   const [userSettings, setUserSettings] = useState(initialUserSettings);
+
+  // USER MANAGEMENT - Single source of truth
+  const [allUsers, setAllUsers] = useState(initialUsers);
+  const [userRequests, setUserRequests] = useState(initialUserRequests);
+  const [deletedConsults, setDeletedConsults] = useState(initialDeletedConsults);
 
   // Update a setting's default value
   const updateSettingDefault = (moduleId, settingId, newValue) => {
@@ -436,15 +507,15 @@ export const SettingsProvider = ({ children }) => {
     }));
   };
 
-  // Update a setting's PM lock state (PM controls user access)
-  const updateSettingLockState = (moduleId, settingId, lockState) => {
+  // Update a setting's PM lock state (PM controls doctor access)
+  const updateSettingPMLockState = (moduleId, settingId, pmLockState) => {
     setSettings(prev => ({
       ...prev,
       [moduleId]: {
         ...prev[moduleId],
         settings: prev[moduleId].settings.map(setting =>
           setting.id === settingId
-            ? { ...setting, lockState }
+            ? { ...setting, pmLockState }
             : setting
         )
       }
@@ -526,7 +597,7 @@ export const SettingsProvider = ({ children }) => {
               userId,
               userName: user.name,
               value: override.value,
-              lockState: override.lockState || 'unlocked'
+              pmLockState: override.pmLockState || 'unlocked' // PM controls doctor access
             });
           }
         }
@@ -549,19 +620,118 @@ export const SettingsProvider = ({ children }) => {
     return filtered;
   };
 
+  // ============ USER MANAGEMENT METHODS ============
+
+  // Add user directly (for secondary accounts - no approval needed)
+  const addUserDirectly = (userData) => {
+    const newUser = {
+      id: Date.now(),
+      ...userData,
+      permissions: userData.permissions || { createConsults: false, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false }
+    };
+    setAllUsers(prev => [...prev, newUser]);
+    return newUser;
+  };
+
+  // Create user request (for doctors - requires Ops approval)
+  const createUserRequest = (userData, isCopiedFrom = null, requestedBy = 'PM-001', requestedByName = 'Practice Manager') => {
+    const newRequest = {
+      id: `req-${Date.now()}`,
+      requestedBy,
+      requestedByName,
+      requestedAt: new Date().toISOString(),
+      status: 'pending',
+      userType: userData.type === 'primary' ? 'doctor' : 'secondary',
+      isCopiedFrom,
+      userData
+    };
+    setUserRequests(prev => [...prev, newRequest]);
+    return newRequest;
+  };
+
+  // Approve user request (Ops action)
+  const approveUserRequest = (requestId) => {
+    const request = userRequests.find(r => r.id === requestId);
+    if (!request) return null;
+
+    // Add user to allUsers
+    const newUser = {
+      id: Date.now(),
+      ...request.userData,
+      type: request.userType === 'doctor' ? 'primary' : 'secondary'
+    };
+    setAllUsers(prev => [...prev, newUser]);
+
+    // Update request status
+    setUserRequests(prev =>
+      prev.map(r => r.id === requestId ? { ...r, status: 'approved', approvedAt: new Date().toISOString() } : r)
+    );
+
+    return newUser;
+  };
+
+  // Reject user request (Ops action)
+  const rejectUserRequest = (requestId, reason = '') => {
+    setUserRequests(prev =>
+      prev.map(r => r.id === requestId ? { ...r, status: 'rejected', rejectedAt: new Date().toISOString(), rejectionReason: reason } : r)
+    );
+  };
+
+  // Remove user
+  const removeUser = (userId) => {
+    setAllUsers(prev => prev.filter(u => u.id !== userId));
+    // Also remove all user settings for this user
+    setUserSettings(prev => {
+      const newSettings = { ...prev };
+      Object.keys(newSettings).forEach(key => {
+        if (key.startsWith(`${userId}-`)) {
+          delete newSettings[key];
+        }
+      });
+      return newSettings;
+    });
+  };
+
+  // Update user
+  const updateUser = (userId, updates) => {
+    setAllUsers(prev =>
+      prev.map(u => u.id === userId ? { ...u, ...updates } : u)
+    );
+  };
+
+  // Update user permissions
+  const updateUserPermissions = (userId, permissions) => {
+    setAllUsers(prev =>
+      prev.map(u => u.id === userId ? { ...u, permissions: { ...u.permissions, ...permissions } } : u)
+    );
+  };
+
   const value = {
     settings,
     userSettings,
     mockUsers,
     updateSettingDefault,
-    updateSettingLockState,
-    updateSettingOpsLockState,
+    updateSettingPMLockState, // PM controls doctor access
+    updateSettingOpsLockState, // Ops controls PM access
     updateServiceSettings,
     getUserSetting,
     setUserSetting,
     removeUserSetting,
     getSettingOverrides,
-    getFilteredSettingsForPM
+    getFilteredSettingsForPM,
+    // User Management
+    allUsers,
+    setAllUsers,
+    userRequests,
+    deletedConsults,
+    setDeletedConsults,
+    addUserDirectly,
+    createUserRequest,
+    approveUserRequest,
+    rejectUserRequest,
+    removeUser,
+    updateUser,
+    updateUserPermissions
   };
 
   return (

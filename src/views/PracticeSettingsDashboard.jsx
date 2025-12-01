@@ -7,8 +7,12 @@ const PracticeSettingsDashboard = ({ opsMode = false, canEdit = true }) => {
   const {
     settings,
     updateSettingDefault,
-    updateSettingLockState,
-    updateServiceSettings
+    updateSettingPMLockState, // PM controls doctor access
+    updateServiceSettings,
+    // User Management
+    allUsers,
+    setAllUsers,
+    updateUserPermissions
   } = useSettings();
   const [currentView, setCurrentView] = useState('settings');
   const [selectedModule, setSelectedModule] = useState('note-settings');
@@ -116,7 +120,7 @@ const PracticeSettingsDashboard = ({ opsMode = false, canEdit = true }) => {
               userId,
               userName: user.name,
               value: override.value,
-              lockState: override.lockState || 'unlocked'
+              pmLockState: override.pmLockState || 'unlocked' // PM controls doctor access
             });
           }
         }
@@ -156,11 +160,11 @@ const PracticeSettingsDashboard = ({ opsMode = false, canEdit = true }) => {
 
         // Determine what the new defaults would be after this change
         const newDefaultValueToCheck = isLockStateChange ? setting.default : newDefaultValue;
-        const newDefaultLockState = isLockStateChange ? newDefaultValue : setting.lockState;
+        const newDefaultLockState = isLockStateChange ? newDefaultValue : setting.pmLockState;
 
         // Get the override's value and lock state
         const overrideValue = override.value !== undefined ? override.value : setting.default;
-        const overrideLockState = override.lockState !== undefined ? override.lockState : setting.lockState;
+        const overrideLockState = override.pmLockState !== undefined ? override.pmLockState : setting.pmLockState;
 
         // Check if BOTH value and lock state match the new defaults using helper
         const valueMatches = valuesAreEqual(overrideValue, newDefaultValueToCheck);
@@ -243,11 +247,11 @@ Which is the same as the practice-wide default. An override must differ from the
 
     // Determine the effective values for this potential override
     const effectiveValue = newValue !== undefined ? newValue : (currentOverride?.value !== undefined ? currentOverride.value : setting.default);
-    const effectiveLockState = newLockState !== undefined ? newLockState : (currentOverride?.lockState !== undefined ? currentOverride.lockState : setting.lockState);
+    const effectiveLockState = newLockState !== undefined ? newLockState : (currentOverride?.lockState !== undefined ? currentOverride.lockState : setting.pmLockState);
 
     // Check if BOTH value and lock state match the defaults
     const valueMatches = valuesAreEqual(effectiveValue, setting.default);
-    const lockStateMatches = effectiveLockState === setting.lockState;
+    const lockStateMatches = effectiveLockState === setting.pmLockState;
 
     // For service-settings-combined, also check defaultService
     if (setting.type === 'service-settings-combined') {
@@ -316,16 +320,7 @@ Which is the same as the practice-wide default. An override must differ from the
     });
   };
 
-  // All users data - both primary and secondary accounts
-  const [allUsers, setAllUsers] = useState([
-    { id: 1, name: 'Dr. Sarah Johnson', type: 'primary', specialty: 'Cardiology', email: 'sarah.johnson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
-    { id: 2, name: 'Dr. Michael Chen', type: 'primary', specialty: 'Neurology', email: 'michael.chen@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
-    { id: 3, name: 'Dr. Emily Rodriguez', type: 'primary', specialty: 'Pediatrics', email: 'emily.rodriguez@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
-    { id: 4, name: 'Dr. James Wilson', type: 'primary', specialty: 'Orthopedics', email: 'james.wilson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
-    { id: 5, name: 'Dr. Lisa Thompson', type: 'primary', specialty: 'Dermatology', email: 'lisa.thompson@clinic.com', permissions: { createConsults: true, canGenerateNotes: true, editGeneratedNotes: true, pushToEHR: true } },
-    { id: 'sec1', name: 'Lisa Parker', type: 'secondary', role: 'Nurse', email: 'lisa.parker@clinic.com', permissions: { createConsults: true, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false } },
-    { id: 'sec2', name: 'Alex Johnson', type: 'secondary', role: 'Lab Technician', email: 'alex.johnson@clinic.com', permissions: { createConsults: true, canGenerateNotes: false, editGeneratedNotes: false, pushToEHR: false } }
-  ]);
+  // All users data now comes from shared context (single source of truth)
 
   const [showAddSecondaryAccountModal, setShowAddSecondaryAccountModal] = useState(false);
   const [newSecondaryAccount, setNewSecondaryAccount] = useState({
@@ -363,7 +358,7 @@ Which is the same as the practice-wide default. An override must differ from the
             settingId,
             settingName: setting.name,
             settingType: setting.type,
-            oldDefault: isLockStateChange ? setting.lockState : setting.default,
+            oldDefault: isLockStateChange ? setting.pmLockState : setting.default,
             newDefault: value,
             redundantOverrides,
             property,
@@ -378,7 +373,7 @@ Which is the same as the practice-wide default. An override must differ from the
     // If no redundant overrides or not changing default/lock state, proceed with update
     // Use context methods for lock state changes
     if (isLockStateChange) {
-      updateSettingLockState(moduleId, settingId, value);
+      updateSettingPMLockState(moduleId, settingId, value); // PM controls doctor access
     } else if (property === 'default') {
       updateSettingDefault(moduleId, settingId, value);
     } else if (property === 'defaultService') {
@@ -862,9 +857,9 @@ Which is the same as the practice-wide default. An override must differ from the
                             Value: {Array.isArray(override.value) ? override.value.join(', ') : override.value}
                           </p>
                           <p className="text-xs text-gray-600">
-                            Lock: {override.lockState === 'unlocked'
+                            Lock: {override.pmLockState === 'unlocked'
                               ? 'Unlocked'
-                              : override.lockState === 'locked-visible'
+                              : override.pmLockState === 'locked-visible'
                                 ? 'Locked (Visible)'
                                 : 'Locked (Hidden)'}
                           </p>
@@ -903,7 +898,7 @@ Which is the same as the practice-wide default. An override must differ from the
 
                   // Now proceed with updating the default value or lock state using context
                   if (overrideCleanupData.isLockStateChange) {
-                    updateSettingLockState(overrideCleanupData.moduleId, overrideCleanupData.settingId, overrideCleanupData.newDefault);
+                    updateSettingPMLockState(overrideCleanupData.moduleId, overrideCleanupData.settingId, overrideCleanupData.newDefault); // PM controls doctor access
                   } else if (overrideCleanupData.property === 'default') {
                     updateSettingDefault(overrideCleanupData.moduleId, overrideCleanupData.settingId, overrideCleanupData.newDefault);
                   }
@@ -2226,7 +2221,7 @@ Which is the same as the practice-wide default. An override must differ from the
     // Get user-specific setting if it exists
     const userSetting = userId ? getUserSetting(userId, moduleId, setting.id) : null;
     const hasUserOverride = userSetting && userSetting.value !== undefined;
-    const userLockState = userSetting?.lockState || setting.lockState;
+    const userLockState = userSetting?.pmLockState || setting.pmLockState;
     const effectiveValue = hasUserOverride ? userSetting.value : setting.default;
     
     const getDisplaySubtext = () => {
@@ -2239,7 +2234,7 @@ Which is the same as the practice-wide default. An override must differ from the
     const renderFormControl = (isUserOverride = false, targetUserId = null) => {
       const value = isUserOverride ? effectiveValue : setting.default;
       // Check if default setting is locked-hidden (disable default controls, but not overrides)
-      const isDefaultLockedHidden = !isUserOverride && setting.lockState === 'locked-hidden';
+      const isDefaultLockedHidden = !isUserOverride && setting.pmLockState === 'locked-hidden';
 
       const handleChange = (newValue) => {
         if (isDefaultLockedHidden) return; // Prevent changes to locked-hidden defaults
@@ -2250,7 +2245,7 @@ Which is the same as the practice-wide default. An override must differ from the
 
           if (wouldMatchDefault) {
             // Cannot create an override that matches the default set
-            const currentLockState = getUserSetting(targetUserId, moduleId, setting.id)?.lockState || setting.lockState;
+            const currentLockState = getUserSetting(targetUserId, moduleId, setting.id)?.lockState || setting.pmLockState;
             alert(getMatchingOverrideAlertMessage(newValue, currentLockState));
             return;
           }
@@ -2272,10 +2267,10 @@ Which is the same as the practice-wide default. An override must differ from the
             setShowOverrideConfirmModal(true);
           } else {
             // Value matches default - check if we should remove the override entirely
-            if (currentUserSetting && (currentUserSetting.value !== undefined || currentUserSetting.lockState !== undefined)) {
+            if (currentUserSetting && (currentUserSetting.value !== undefined || currentUserSetting.pmLockState !== undefined)) {
               // User had an override, now setting value back to default
               // If lock state also matches default, remove entire override
-              const lockStateMatchesDefault = (currentUserSetting.lockState === undefined || currentUserSetting.lockState === setting.lockState);
+              const lockStateMatchesDefault = (currentUserSetting.pmLockState === undefined || currentUserSetting.pmLockState === setting.pmLockState);
               if (lockStateMatchesDefault) {
                 // Both match, remove entire override
                 removeUserSetting(targetUserId, moduleId, setting.id);
@@ -2829,12 +2824,12 @@ Which is the same as the practice-wide default. An override must differ from the
             <div className="flex items-center gap-3 mb-2">
               <h3 className="text-lg font-semibold text-gray-900">{setting.name}</h3>
               {setting.required && <span className="text-red-500 text-sm font-medium">*</span>}
-              {(showUserOverride ? userLockState : setting.lockState) === 'locked-visible' && (
+              {(showUserOverride ? userLockState : setting.pmLockState) === 'locked-visible' && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-200">
                   🔒 Locked by Practice
                 </span>
               )}
-              {(showUserOverride ? userLockState : setting.lockState) === 'locked-hidden' && (
+              {(showUserOverride ? userLockState : setting.pmLockState) === 'locked-hidden' && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 border border-red-200">
                   👁️‍🗨️ Hidden
                 </span>
@@ -2873,7 +2868,7 @@ Which is the same as the practice-wide default. An override must differ from the
             <div className="flex items-center gap-2 ml-6">
               <label className="text-xs font-medium text-gray-600 mr-2">Lock:</label>
               <select
-                value={showUserOverride ? userLockState : setting.lockState}
+                value={showUserOverride ? userLockState : setting.pmLockState}
                 onChange={(e) => {
                   if (showUserOverride && userId) {
                     const newLockState = e.target.value;
@@ -2890,7 +2885,7 @@ Which is the same as the practice-wide default. An override must differ from the
 
                     // Check if this is a new override or if the lock state is different from practice default
                     const currentUserSetting = getUserSetting(userId, moduleId, setting.id);
-                    const isDifferentFromDefault = newLockState !== setting.lockState;
+                    const isDifferentFromDefault = newLockState !== setting.pmLockState;
 
                     if (isDifferentFromDefault) {
                       // Lock state differs from default, show confirmation modal
@@ -2900,13 +2895,13 @@ Which is the same as the practice-wide default. An override must differ from the
                         settingId: setting.id,
                         settingName: setting.name,
                         newValue: newLockState,
-                        defaultValue: setting.lockState,
+                        defaultValue: setting.pmLockState,
                         isLockStateChange: true
                       });
                       setShowOverrideConfirmModal(true);
                     } else {
                       // Lock state matches default - check if we should remove the override entirely
-                      if (currentUserSetting && (currentUserSetting.value !== undefined || currentUserSetting.lockState !== undefined)) {
+                      if (currentUserSetting && (currentUserSetting.value !== undefined || currentUserSetting.pmLockState !== undefined)) {
                         // User had an override, now setting lock state back to default
                         // If value also matches default, remove entire override
                         const currentValue = currentUserSetting.value !== undefined ? currentUserSetting.value : setting.default;
@@ -3054,8 +3049,8 @@ Which is the same as the practice-wide default. An override must differ from the
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <p className="text-sm font-medium text-gray-900">{override.userName}</p>
-                            <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getLockStateColor(override.lockState)}`}>
-                              {getLockStateLabel(override.lockState)}
+                            <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getLockStateColor(override.pmLockState)}`}>
+                              {getLockStateLabel(override.pmLockState)}
                             </span>
                           </div>
                           <p className="text-xs text-gray-600">
@@ -3527,22 +3522,22 @@ Which is the same as the practice-wide default. An override must differ from the
   // User Management View Component
   const UserManagementView = () => {
     const updateUserPermission = (userId, permission, value) => {
-      setAllUsers(prev => prev.map(user => {
-        if (user.id !== userId) return user;
+      // Get current user
+      const user = allUsers.find(u => u.id === userId);
+      if (!user) return;
 
-        const updated = { ...user };
-        updated.permissions = { ...user.permissions, [permission]: value };
+      const newPermissions = { ...user.permissions, [permission]: value };
 
-        // Handle dependencies
-        if (permission === 'canGenerateNotes' && !value) {
-          updated.permissions.editGeneratedNotes = false;
-          updated.permissions.pushToEHR = false;
-        } else if (permission === 'editGeneratedNotes' && !value) {
-          updated.permissions.pushToEHR = false;
-        }
+      // Handle dependencies
+      if (permission === 'canGenerateNotes' && !value) {
+        newPermissions.editGeneratedNotes = false;
+        newPermissions.pushToEHR = false;
+      } else if (permission === 'editGeneratedNotes' && !value) {
+        newPermissions.pushToEHR = false;
+      }
 
-        return updated;
-      }));
+      // Update via context
+      updateUserPermissions(userId, newPermissions);
     };
 
     if (!selectedUser) {
